@@ -17,6 +17,8 @@ import {
   List,
   CircleHelp,
   StickyNote,
+  PanelLeftClose,
+  PanelLeftOpen,
 } from 'lucide-react'
 import { Assembly, Experiment, Scene, type Commands } from './Studio'
 import { Study } from './Study'
@@ -40,6 +42,7 @@ const tabs = [
 export function Workspace({ lesson: l, progress, update, open, go }: Props) {
   const [tab, setTab] = useState<Tab>(tabs[progress['p' + l.id]]?.k || 'studio')
   const [state, setState] = useState<SceneState>()
+  const [expanded, expand] = useState(false)
   const api = useRef<Commands | null>(null)
   const scroller = useRef<HTMLDivElement>(null)
   const deck = useRef<HTMLDivElement>(null)
@@ -53,10 +56,32 @@ export function Workspace({ lesson: l, progress, update, open, go }: Props) {
         : undefined,
   )
   const module = modules[l.i]
-  function show(k: Tab) {
+  const widen = tab !== 'studio' && expanded
+  const activitySummary =
+    tab === 'course'
+      ? tr('Section', 'Section') + ' ' + ((progress['read' + l.id] ?? 0) + 1) + ' / ' + (l.sections.length + 1)
+      : tab === 'measure'
+        ? tr('Experiment', 'Expérience')
+        : tr('Problems', 'Calculs') +
+          ' · ' +
+          l.quiz.filter((_, j) => progress['ok' + l.id + j]).length +
+          ' / ' +
+          l.quiz.length
+  function show(k: Tab, fromAction = false) {
     setTab(k)
+    if (k === 'studio') expand(false)
     update({ ['p' + l.id]: tabs.findIndex((t) => t.k === k) })
-    if (scroller.current) scroller.current.scrollTop = 0
+    requestAnimationFrame(() => {
+      const pane = scroller.current
+      if (!pane) return
+      if (fromAction) pane.focus({ preventScroll: true })
+      const rail = pane.parentElement
+      if (!rail) return
+      if (k === 'studio' && matchMedia('(max-width:810px)').matches)
+        pane.closest('.lab')?.scrollIntoView({ block: 'start' })
+      else if (rail.getBoundingClientRect().top < 0 || pane.getBoundingClientRect().top > innerHeight * 0.5)
+        rail.scrollIntoView({ block: 'start' })
+    })
   }
   function report(s: SceneState) {
     setState(s)
@@ -67,15 +92,23 @@ export function Workspace({ lesson: l, progress, update, open, go }: Props) {
       update({ assembled: s.assembled })
     }
   }
-  const next = () =>
-    go(l.j === module.lessons.length - 1 ? 'cas/' + (l.i + 1) : 'cours/' + module.lessons[l.j + 1].id)
+  const following = module.lessons[l.j + 1]
+  const next = () => go(following ? 'cours/' + following.id : 'cas/' + (l.i + 1))
   const slides = [...startingPoints, ...lessons.filter((v) => !startingPoints.includes(v))].filter(
-    (v) => v.id !== l.id,
+    (v) => v.id !== l.id && v !== following,
   )
   const scroll = (sign: number) =>
-    deck.current?.scrollBy({ left: sign * deck.current.clientWidth * 0.8, behavior: 'smooth' })
+    deck.current?.scrollBy({
+      left: sign * deck.current.clientWidth * 0.8,
+      behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth',
+    })
+  const toggleView = () => {
+    if (!widen) api.current?.pause()
+    expand(!widen)
+    requestAnimationFrame(() => scroller.current?.closest('.lab')?.scrollIntoView({ block: 'start' }))
+  }
   return (
-    <section className="workspace">
+    <section className={widen ? 'workspace readingWidth' : 'workspace'}>
       <div className="workspaceHeader">
         <div>
           <button className="crumb" onClick={() => open('lessons')}>
@@ -138,7 +171,23 @@ export function Workspace({ lesson: l, progress, update, open, go }: Props) {
               </button>
             ))}
           </div>
-          <div className="pane" ref={scroller} key={tab}>
+          {tab !== 'studio' && (
+            <div className="readingBar">
+              <span>{activitySummary}</span>
+              <button className="textBtn" onClick={toggleView} aria-pressed={widen}>
+                {widen ? <PanelLeftOpen size={16} /> : <PanelLeftClose size={16} />}
+                {widen ? tr('Show scene', 'Voir la scène') : tr('Focus mode', 'Mode concentration')}
+              </button>
+            </div>
+          )}
+          <div
+            className="pane"
+            ref={scroller}
+            key={tab}
+            tabIndex={-1}
+            role="region"
+            aria-label={tabs.find((t) => t.k === tab)?.label}
+          >
             {tab === 'studio' ? (
               state &&
               (assembly ? <Assembly state={state} actions={api} /> : <Experiment state={state} actions={api} />)
@@ -150,12 +199,14 @@ export function Workspace({ lesson: l, progress, update, open, go }: Props) {
                 progress={progress}
                 update={update}
                 next={next}
+                advance={() => show(tab === 'course' ? 'measure' : 'practice', true)}
+                pauseScene={() => api.current?.pause()}
               />
             )}
           </div>
           <div className="railActions">
             {tab === 'studio' ? (
-              <button onClick={() => show('course')}>
+              <button className="readLesson" onClick={() => show('course', true)}>
                 <BookOpen />
                 {tr('Read lesson', 'Lire le cours')}
               </button>
@@ -188,6 +239,13 @@ export function Workspace({ lesson: l, progress, update, open, go }: Props) {
         </div>
       </div>
       <div className="deck" ref={deck}>
+        <button className="slide nextSlide" onClick={next}>
+          <span className="thumb">
+            <img src={poster(following?.id ?? module.lessons[0].id)} alt="" />
+            <span>{following ? tr('Next lesson', 'Leçon suivante') : tr('Case study', 'Cas pratique')}</span>
+          </span>
+          <strong>{following ? nameOf(following) : module.caseTitle}</strong>
+        </button>
         {[...slides.slice(0, 1), null, ...slides.slice(1)].map((v) =>
           !v ? (
             <button className="slide" key="tenseur" onClick={() => go('tenseur')}>

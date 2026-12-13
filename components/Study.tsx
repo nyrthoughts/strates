@@ -16,13 +16,16 @@ import {
   Plus,
   RotateCcw,
   Shuffle,
+  X,
+  EyeOff,
 } from 'lucide-react'
 import type { Lesson, Progress } from '@/lib/types'
 import './strates-study.css'
 
 type Save = { progress: Progress; update: (patch: Progress) => void }
 type Data = Save & { lesson: Lesson; edit: (v: number[]) => void }
-type Props = Data & { tab: 'course' | 'measure' | 'practice'; next: () => void }
+type Activity = Data & { advance: () => void }
+type Props = Activity & { tab: 'course' | 'measure' | 'practice'; next: () => void; pauseScene: () => void }
 type Control = Lesson['lab']['controls'][number]
 
 function fmt(n: number, short = false) {
@@ -95,7 +98,7 @@ function Note({
   )
 }
 
-function Reading({ lesson: l, progress, update }: Data) {
+function Reading({ lesson: l, progress, update, advance }: Activity) {
   const addr = 'read' + l.id
   const steps = [...l.sections, l.example]
   const index = Number.isInteger(progress[addr]) && steps[progress[addr]] ? (progress[addr] as number) : 0
@@ -152,7 +155,9 @@ function Reading({ lesson: l, progress, update }: Data) {
           </button>
         )}
         {last ? (
-          <span className="study-small">{tr('Continue in Measure.', 'Poursuis dans l’onglet Mesures.')}</span>
+          <button className="study-main" onClick={advance}>
+            {tr('Go to Measure', 'Passer aux mesures')}
+          </button>
         ) : (
           <button className="study-main" onClick={() => select(index + 1)}>
             {index === steps.length - 2 ? tr('See example', 'Voir l’exemple') : tr('Continue', 'Continuer')}
@@ -490,7 +495,7 @@ function Matrix({
   )
 }
 
-function Measures({ lesson: { lab, id }, progress, update, edit }: Data) {
+function Measures({ lesson: { lab, id }, progress, update, edit, advance }: Activity) {
   const config = (prefix: string) => lab.controls.map((c, i) => snap(c, progress[prefix + id + '-' + i]))
   const values = config('v')
   const results = lab.calc(...values)
@@ -609,6 +614,11 @@ function Measures({ lesson: { lab, id }, progress, update, edit }: Data) {
       <Fold label={tr('Compare with solution', 'Comparer avec le corrigé')} icon={<CircleCheck size={17} />}>
         <Text value={lab.answer} />
       </Fold>
+      <div className="study-actions">
+        <button className="study-main" onClick={advance}>
+          {tr('Go to Practice', 'Passer aux exercices')}
+        </button>
+      </div>
     </>
   )
 }
@@ -705,7 +715,40 @@ function Question({ lesson, i, progress, update }: Data & { i: number }) {
   )
 }
 
-function Practice({ lesson: l, progress, update, next, edit }: Data & Pick<Props, 'next'>) {
+function Practice({
+  lesson: l,
+  progress,
+  update,
+  next,
+  edit,
+  pauseScene,
+}: Data & Pick<Props, 'next' | 'pauseScene'>) {
+  const recall = useRef<HTMLDialogElement>(null)
+  const question = (
+    <>
+      <p>
+        <Text value={l.recall[0]} />
+      </p>
+      <Note
+        label={tr('My explanation', 'Mon explication')}
+        name={'recall' + l.id}
+        progress={progress}
+        update={update}
+        placeholder={tr('Answer here or aloud, then compare.', 'Réponds ici ou à voix haute, puis compare.')}
+      />
+      <Fold label={tr('Compare answers', 'Comparer avec la réponse')}>
+        <Text value={l.recall[1]} />
+      </Fold>
+    </>
+  )
+  function recallAlone() {
+    const dialog = recall.current
+    if (!dialog) return
+    pauseScene()
+    dialog.querySelector('details')?.removeAttribute('open')
+    dialog.showModal()
+    dialog.scrollTop = 0
+  }
   const correct = l.quiz.filter((_, j) => progress['ok' + l.id + j]).length
   const ready = correct === l.quiz.length
   const done = ready && progress['done' + l.id]
@@ -723,6 +766,24 @@ function Practice({ lesson: l, progress, update, next, edit }: Data & Pick<Props
           {correct} / {l.quiz.length}
         </strong>
       </div>
+      <button className="study-quiet recallButton" onClick={recallAlone}>
+        <EyeOff size={16} />
+        {tr('Recall without hints', 'Expliquer sans aide')}
+      </button>
+      <dialog ref={recall} className="recallDialog" aria-label={tr('Recall without hints', 'Expliquer sans aide')}>
+        <div className="modalTop row between">
+          <h2>{tr('Explain from memory', 'Explique de mémoire')}</h2>
+          <button onClick={() => recall.current?.close()} aria-label={tr('Close', 'Fermer')}>
+            <X size={20} />
+          </button>
+        </div>
+        <div className="modalContent">
+          {question}
+          <button className="study-main" onClick={() => recall.current?.close()}>
+            {tr('Back to practice', 'Retour aux exercices')}
+          </button>
+        </div>
+      </dialog>
       <p className="study-small">
         {tr(
           'Use exact integers. Other results allow a 1% difference.',
@@ -740,19 +801,7 @@ function Practice({ lesson: l, progress, update, next, edit }: Data & Pick<Props
         placeholder={tr('My assumptions, units and calculation…', 'Mes hypothèses, mes unités et mon calcul…')}
       />
       <h3>{tr('Explain from memory', 'Explique de mémoire')}</h3>
-      <p>
-        <Text value={l.recall[0]} />
-      </p>
-      <Note
-        label={tr('My explanation', 'Mon explication')}
-        name={'recall' + l.id}
-        progress={progress}
-        update={update}
-        placeholder={tr('Answer here or aloud, then compare.', 'Réponds ici ou à voix haute, puis compare.')}
-      />
-      <Fold label={tr('Compare answers', 'Comparer avec la réponse')}>
-        <Text value={l.recall[1]} />
-      </Fold>
+      {question}
       {!ready ? (
         <p className="study-small">
           {tr('Solve every problem to complete this lesson.', 'Réussis tous les calculs pour valider la leçon.')}
@@ -787,8 +836,8 @@ function Practice({ lesson: l, progress, update, next, edit }: Data & Pick<Props
   )
 }
 
-export function Study({ tab, lesson, progress, update, next, edit }: Props) {
-  const data = { lesson, progress, update, edit }
+export function Study({ tab, lesson, progress, update, next, edit, advance, pauseScene }: Props) {
+  const data = { lesson, progress, update, edit, advance }
   return (
     <section key={lesson.id + tab} className="study-body">
       {tab === 'course' ? (
@@ -796,7 +845,7 @@ export function Study({ tab, lesson, progress, update, next, edit }: Props) {
       ) : tab === 'measure' ? (
         <Measures {...data} />
       ) : (
-        <Practice {...data} next={next} />
+        <Practice {...data} next={next} pauseScene={pauseScene} />
       )}
     </section>
   )

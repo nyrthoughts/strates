@@ -48,6 +48,7 @@ const empty: SceneState = {
   assembled: 0,
 }
 export type Commands = {
+  pause: () => void
   edit: (values: number[]) => void
   invoke: (index: number) => void
   seek: (value: number) => void
@@ -307,6 +308,8 @@ export function Scene({ id, saved = 0, sample, onUpdate, actions, showControls =
     let pending: SceneState | undefined
     try {
       const api = mountStudio(el, id, (value: SceneState) => {
+        // The RAM prediction only applies before the two operands have been loaded.
+        if (id === '1-5' && value.step > 0 && value.message) value = { ...value, message: '' }
         setState(value)
         if (!starting) push.current?.(value)
         else pending = value
@@ -317,6 +320,10 @@ export function Scene({ id, saved = 0, sample, onUpdate, actions, showControls =
         invoke: (i) => api.invoke(i),
         seek: (v) => api.seek(v),
         play: () => api.play(),
+        pause: () => {
+          api.pause()
+          setAudio(false)
+        },
         restart: () => api.reset(),
       }
       if (id === '2-1') placeOrder.slice(0, restored.current).forEach((i) => api.invoke(i))
@@ -447,6 +454,12 @@ export function Scene({ id, saved = 0, sample, onUpdate, actions, showControls =
         </div>
         {hover && <strong className="target">{tr('Drop the part here', 'Dépose la pièce ici')}</strong>}
         <div className="low3">
+          {id === '12-1' && !large && (
+            <div className="sceneDimensions">
+              <span>16 × 16 px</span>
+              <span>16 × 6</span>
+            </div>
+          )}
           <div className="sceneCaption">
             {voiceError ? (
               tr('Speech unavailable on this device', 'Lecture vocale indisponible sur cet appareil')
