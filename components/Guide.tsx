@@ -4,7 +4,18 @@ import { order } from '@/lib/curriculum'
 import { Paths } from './Paths'
 
 import { useEffect, useRef, useState, type ReactNode } from 'react'
-import { Check, Search, X, Maximize2, GraduationCap, Circle, BookOpen, Blocks } from 'lucide-react'
+import {
+  Check,
+  Search,
+  X,
+  Maximize2,
+  GraduationCap,
+  Circle,
+  BookOpen,
+  Blocks,
+  Play,
+  CircleDot,
+} from 'lucide-react'
 import { modules, lessons, terms, norm, done, nameOf, topics } from '@/lib/curriculum'
 import { mediaInfo, sources } from '@/lib/media'
 import type { Lesson, Progress } from '@/lib/types'
@@ -294,23 +305,34 @@ export function Guide(props: PanelProps) {
     </Modal>
   )
 }
+export function hasStudyHistory(p: Progress) {
+  // Older versions automatically opened the GPU demo, even before any user action.
+  return Boolean(p.last) && (p.last !== '2-1' || Object.keys(p).length > 1)
+}
 export function Curriculum({ progress: p, go, lesson: l }: Nav) {
   const count = lessons.filter((v) => done(v, p)).length
+  const fresh = !hasStudyHistory(p)
+  const current = fresh ? lessons[0] : l
+  const mod = modules[current.i]
+  const activity = [
+    tr('Lab', 'Atelier'),
+    tr('Learn', 'Cours'),
+    tr('Measure', 'Mesures'),
+    tr('Practice', 'Exercices'),
+  ][p['p' + current.id] ?? 0]
+  const moduleLabel = (i: number) => 'Module ' + String(order.indexOf(i) + 1).padStart(2, '0')
+  const title = nameOf(current)
+  const action = fresh
+    ? tr('Start', 'Commencer')
+    : done(current, p)
+      ? tr('Revisit', 'Revoir')
+      : tr('Resume', 'Reprendre')
   return (
     <section className="curriculum">
       <div className="courseIntro">
         <div>
           <div className="eyebrow">{tr('From bits to data centers', 'Du bit au centre de données')}</div>
           <h1>{tr('Course', 'Parcours')}</h1>
-          <p>
-            {count} {tr('lesson', 'leçon')}
-            {count === 1 ? '' : 's'} {tr('of', 'sur')} {lessons.length} {tr('complete', 'validée')}
-            {english || count === 1 ? '' : 's'}
-            {tr(
-              '. Finish each module with a case study at your own pace.',
-              '. Termine chaque module par un cas pratique, à ton rythme.',
-            )}
-          </p>
         </div>
         <div className="row">
           <button className="secondary" onClick={() => go('tenseur')}>
@@ -321,12 +343,41 @@ export function Curriculum({ progress: p, go, lesson: l }: Nav) {
             <GraduationCap />
             {tr('Capstone', 'Projet final')}
           </button>
-          <button className="btn" onClick={() => go('cours/' + (p.last ? l.id : '1-1'))}>
-            {p.last ? tr('Resume', 'Reprendre') : tr('Start', 'Commencer')}
-          </button>
         </div>
       </div>
+      <section className="resumePanel" aria-label={action}>
+        <img src={poster(current.id)} data-wide={current.id === '1-1' ? '' : undefined} alt="" />
+        <div className="resumeInfo">
+          <div className="eyebrow">
+            {moduleLabel(current.i)} · {mod.title}
+          </div>
+          <h2>{title}</h2>
+          <p>
+            {tr('Lesson', 'Leçon')} {current.j + 1} {tr('of', 'sur')} {mod.lessons.length} <span>·</span>{' '}
+            {activity}
+          </p>
+          <button className="btn" onClick={() => go('cours/' + current.id)}>
+            <Play size={16} fill="currentColor" />
+            {action}
+          </button>
+        </div>
+      </section>
       <Paths go={go} />
+      <div className="progressHeader">
+        <div>
+          <h2>{tr('All modules', 'Tous les modules')}</h2>
+          <p>
+            {tr(
+              'Finish each module with a case study at your own pace.',
+              'Termine chaque module par un cas pratique, à ton rythme.',
+            )}
+          </p>
+        </div>
+        <label>
+          {count} / {lessons.length} {tr('lessons complete', 'leçons validées')}
+          <progress value={count} max={lessons.length} />
+        </label>
+      </div>
       <div className="courseGrid">
         {order.map((i) => {
           const m = modules[i]
@@ -334,6 +385,7 @@ export function Curriculum({ progress: p, go, lesson: l }: Nav) {
             <section key={m.title} className="module">
               <div className="moduleHead">
                 <div>
+                  <div className="eyebrow">{moduleLabel(i)}</div>
                   <h2>{m.title}</h2>
                   <p>{m.intro}</p>
                 </div>
@@ -343,15 +395,26 @@ export function Curriculum({ progress: p, go, lesson: l }: Nav) {
               </div>
               <div className="results">
                 {m.lessons.map((v) => (
-                  <button key={v.id} onClick={() => go('cours/' + v.id)}>
+                  <button
+                    key={v.id}
+                    title={v.title}
+                    aria-current={current.id === v.id ? 'step' : undefined}
+                    onClick={() => go('cours/' + v.id)}
+                  >
                     <img alt="" loading="lazy" src={poster(v.id)} />
-                    <span>{v.title}</span>
-                    {done(v, p) ? <Check size={20} /> : <Circle size={15} />}
+                    <span>{nameOf(v)}</span>
+                    {done(v, p) ? (
+                      <Check aria-label={tr('Complete', 'Validée')} size={20} />
+                    ) : current.id === v.id ? (
+                      <CircleDot size={18} />
+                    ) : (
+                      <Circle size={15} />
+                    )}
                   </button>
                 ))}
               </div>
               <button className="caseLink" onClick={() => go('cas/' + (i + 1))}>
-                <Blocks size={19} />
+                {p['case' + i] ? <Check size={19} /> : <Blocks size={19} />}
                 <span>
                   <small>{tr('Case study', 'Cas pratique')}</small>
                   {m.caseTitle}

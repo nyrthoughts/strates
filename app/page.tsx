@@ -5,7 +5,7 @@ import { Trainer } from '@/components/Trainer'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { BookOpen, Box, CalendarClock, Map, NotebookPen, Search } from 'lucide-react'
 import { Workspace, TensorLab } from '@/components/Workspace'
-import { Guide, Curriculum } from '@/components/Guide'
+import { Guide, Curriculum, hasStudyHistory } from '@/components/Guide'
 import { Desk, reliable } from '@/components/Desk'
 import { byId, lessons, modules, done } from '@/lib/curriculum'
 import type { Progress } from '@/lib/types'
@@ -76,6 +76,9 @@ export default function App() {
     }
     sync()
     window.addEventListener('storage', sync)
+    // Preserve lesson deep links. A first visit has no activity to resume.
+    if (!location.hash)
+      history.replaceState(null, '', hasStudyHistory(state.current) ? '#cours/' + state.current.last : '#parcours')
     function navigate() {
       const hash = location.hash.slice(1)
       const valid = /^(carnet|revisions|projet|tenseur|trainer|parcours|cas\/(?:[1-9]|1[0-2]))$/.test(hash)
@@ -88,11 +91,10 @@ export default function App() {
     function key(e: KeyboardEvent) {
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
         e.preventDefault()
-        if (!document.querySelector('.scene.large')) open('search')
+        if (!document.querySelector('.scene.large,dialog[open]')) open('search')
       }
     }
     navigate()
-    if (!location.hash) history.replaceState(null, '', '#cours/' + byId(state.current.last).id)
     setReady(true)
     window.addEventListener('hashchange', navigate)
     window.addEventListener('keydown', key)
@@ -105,11 +107,11 @@ export default function App() {
   if (!ready)
     return (
       <div className="opening" aria-busy="true">
-        <img src="/scenes/2-1.webp" alt="Strates" />
+        <img src="/favicon.svg" alt="Strates" />
       </div>
     )
   const atelier = view.startsWith('cours/')
-  const l = byId(atelier ? view.split('/')[1] : progress.last)
+  const l = byId(atelier ? view.split('/')[1] : hasStudyHistory(progress) ? progress.last : lessons[0].id)
   const due = lessons.filter(
     (v) => done(v, progress) && progress['due' + v.id] && progress['due' + v.id] <= Date.now(),
   ).length
@@ -165,6 +167,7 @@ export default function App() {
               aria-label={tr('Search', 'Rechercher')}
             >
               <Search />
+              <span>{tr('Search', 'Rechercher')}</span>
               <kbd>⌘ K</kbd>
             </button>
           </div>
