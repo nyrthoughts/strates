@@ -1,6 +1,6 @@
 'use client'
 
-import { useState } from 'react'
+import { useState, type KeyboardEvent } from 'react'
 import { ArrowLeft, Dices, RotateCcw, StepForward } from 'lucide-react'
 import { tr } from '@/lib/locale'
 import { advance, boundary, initialize, sample } from '@/lib/bigram.js'
@@ -106,6 +106,24 @@ export function Trainer({ go }: { go: (route: string) => void }) {
   const p = model.probabilities[row][col]
   const prefix = start < 0 ? [] : model.data.train[start].words.slice(0, 2)
   const done = model.steps === maxSteps
+  function moveCell(event: KeyboardEvent<HTMLButtonElement>, i: number, j: number) {
+    const moves: Record<string, number[]> = {
+      ArrowLeft: [0, -1],
+      ArrowRight: [0, 1],
+      ArrowUp: [-1, 0],
+      ArrowDown: [1, 0],
+    }
+    const delta = moves[event.key]
+    if (!delta) return
+    event.preventDefault()
+    const r = i + delta[0],
+      c = j + delta[1]
+    const target = event.currentTarget.closest('tbody')?.rows[r]?.cells[c + 1]?.querySelector('button')
+    if (target) {
+      select([r, c])
+      target.focus()
+    }
+  }
 
   function reset(order = cityFirst, counts = copies) {
     setCityFirst(order)
@@ -155,6 +173,7 @@ export function Trainer({ go }: { go: (route: string) => void }) {
                 'Probability of each next word given the row word',
                 'Probabilité de chaque mot suivant le mot de la ligne',
               )}
+              aria-describedby="cellTips"
             >
               <thead>
                 <tr>
@@ -175,6 +194,8 @@ export function Trainer({ go }: { go: (route: string) => void }) {
                         <button
                           aria-pressed={row === i && col === j}
                           onClick={() => select([i, j])}
+                          tabIndex={row === i && col === j ? 0 : -1}
+                          onKeyDown={(e) => moveCell(e, i, j)}
                           aria-label={from(i) + ' → ' + names[j] + ' · ' + format(100 * v, 2) + '%'}
                           style={{
                             backgroundColor: `rgba(76,224,206,${v < 0.28 ? 0.04 + v * 1.1 : 0.59 + v * 0.38})`,
@@ -191,6 +212,12 @@ export function Trainer({ go }: { go: (route: string) => void }) {
               </tbody>
             </table>
           </div>
+          <small id="cellTips">
+            {tr(
+              'Use the arrow keys to explore the table.',
+              'Utilise les flèches du clavier pour explorer le tableau.',
+            )}
+          </small>
           <div className="train-detail">
             <strong>
               {from(row)} → {names[col]}
@@ -284,7 +311,21 @@ export function Trainer({ go }: { go: (route: string) => void }) {
               <RotateCcw /> {tr('Reset', 'Réinitialiser')}
             </button>
           </div>
-          <p role="status">
+          <div className="liveLoss" role="status" aria-atomic="true">
+            <div>
+              <strong>{tr('Validation loss', 'Perte en validation')}</strong>
+              <small>
+                {tr('Step', 'Pas')} {model.steps}
+              </small>
+            </div>
+            <div>
+              <strong>{format(model.loss[1])}</strong>
+              <small>
+                {tr('Initial', 'Départ')} {format(model.history[0][1])}
+              </small>
+            </div>
+          </div>
+          <p>
             {done
               ? tr('Step limit reached. Reset to run again.', 'Limite atteinte. Réinitialise pour recommencer.')
               : tr(
