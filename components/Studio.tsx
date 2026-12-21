@@ -52,6 +52,7 @@ export type Commands = {
   edit: (values: number[]) => void
   invoke: (index: number) => void
   seek: (value: number) => void
+  cue: (chapter: number) => void
   restart: () => void
   play: () => void
 }
@@ -304,6 +305,10 @@ export function Scene({ id, saved = 0, sample, onUpdate, actions, showControls =
         edit: (v) => api.edit(v),
         invoke: (i) => api.invoke(i),
         seek: (v) => api.seek(v),
+        cue: (chapter) => {
+          setAudio(false)
+          api.cue(chapter)
+        },
         play: () => api.play(),
         pause: () => {
           api.pause()
