@@ -1,4 +1,5 @@
 'use client'
+import { validStep } from '@/lib/journey'
 import { tr } from '@/lib/locale'
 import { order } from '@/lib/curriculum'
 
@@ -318,6 +319,7 @@ export function reliable(data: unknown, modules: Module[], lessons: Lesson[]): P
     for (const key of ['note', 'prediction', 'obs', 'work', 'recall']) tests.set(key + l.id, text)
     for (const key of ['done', 'ref']) tests.set(key + l.id, flag)
     tests.set('p' + l.id, range(0, 3))
+    tests.set('position' + l.id, validStep)
     tests.set('read' + l.id, range(0, 50))
     tests.set('level' + l.id, range(0, 3))
     tests.set('due' + l.id, range(0, 8640000000000000))
