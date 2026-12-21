@@ -27,13 +27,14 @@ The build runs the TypeScript checker and writes a static site to `dist/`. Serve
 
 ## First experiment
 
-1. From **Course**, choose **Inside a computer**. Change the value at address 21.
-2. Predict the contents of register A and memory address 22 immediately after the addition.
-3. Choose **Pause before STORE**. Compare the register with the memory cell. Finish the program.
-4. Open **Measure**. Double the clock frequency. Now change the cost of a cache miss. Which assumption made the first prediction work?
-5. Tomorrow, draw the path from memory to the arithmetic unit without reopening the animation. Check the drawing after you finish.
+1. Open **Course** and choose **Inside a computer** in the first module.
+2. Predict what happens at the ticket counter. Choose **Continue** to follow the same numbers inside the processor.
+3. At **Explore in 3D**, select **Change RAM[21]**. Predict the sum.
+4. Choose **Pause before STORE**. Compare register A with memory address 22. Then choose **Finish program**.
+5. Continue through the worked example. In the experiment, double the clock frequency and compare the duration.
+6. Solve each exercise and explain from memory where the processor kept the sum before STORE.
 
-You can spend several sessions on one lesson. **Learn** includes worked examples, common mistakes and guided readings. Predict an outcome before opening a source. Use its diagram or passage to check the prediction. Close it and solve a different case. **Practice** gives numerical feedback and a separate self-explanation prompt. **Review** brings completed lessons back at increasing intervals. These choices draw on the [IES practice guide on organizing study](https://ies.ed.gov/ncee/wwc/PracticeGuide/1).
+Select the step number to revisit any part of a lesson. **Resources** contains definitions, readings, the full lesson and your notebook. Return on the same browser to resume your last step. **Review** brings completed lessons back at increasing intervals. These activities draw on the [IES practice guide on organizing study](https://ies.ed.gov/ncee/wwc/PracticeGuide/1).
 
 ## Experiments to try
 
@@ -41,7 +42,8 @@ Append a fragment to your local URL. Lesson IDs stay stable when the recommended
 
 | Start | Experiment | What to explain afterwards |
 | --- | --- | --- |
-| `#cours/1-1` | Build a byte and trace a CPU instruction | How the same bits acquire different meanings |
+| `#cours/1-1` | Build a byte and light the stage | How the same bits acquire different meanings |
+| `#cours/1-5` | Trace a CPU instruction | Where the sum lives before STORE |
 | `#cours/9-1` | Change transistor states and a power budget | How switching activity turns into heat and limits rack count |
 | `#cours/2-1` | Assemble a GPU package and vary lane count | Why additional lanes can sit idle |
 | `#cours/3-1` | Compare the memory and compute timelines | Which improvement can reduce elapsed time |
@@ -76,6 +78,7 @@ These independent courses address different outcomes. The links are reading sugg
 ## Source map and privacy
 
 - `lib/course` contains lessons, worked examples, answer keys and lab functions. The original modules have parallel English files under `en`.
+- `lib/journey.ts` defines lesson steps and maps saved positions from earlier versions. `lib/introductions.ts` supplies bilingual prediction exercises.
 - `lib/studio` builds Three.js scenes. The renderer also supports a canvas projection when WebGL is unavailable.
 - `lib/bigram.js` computes loss, updates weights and samples a continuation. `components/Trainer.tsx` renders its probability table and curves.
 - `app/api/defis/route.ts` generates numeric questions. The static app calls it directly with a Web Request object.
