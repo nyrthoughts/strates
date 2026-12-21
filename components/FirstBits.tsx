@@ -173,9 +173,14 @@ function resume(): Session {
       Number.isInteger(data.step) &&
       chapters[data.step] &&
       data.attempts &&
-      Object.values(data.attempts).every(
-        (trial) =>
-          Number.isInteger(trial?.value) && trial.value >= 0 && trial.value <= 255 && Array.isArray(trial.seen),
+      Object.entries(data.attempts).every(
+        ([id, trial]) =>
+          Number.isInteger(trial?.value) &&
+          trial.value >= 0 &&
+          trial.value <= 255 &&
+          Array.isArray(trial.seen) &&
+          (trial.choice === undefined ||
+            (id === '11' ? trial.choice === trial.value : options[Number(id)]?.includes(trial.choice))),
       )
     )
       return data

@@ -113,6 +113,8 @@ export function Workspace({ lesson: l, progress, update, open, go }: Props) {
     return (
       <FirstBits
         onOpen={(activity) => {
+          // Returning from the guide remounts the board with the learner's latest byte.
+          if (Number.isInteger(progress['v1-1-0'])) startSample.current = [progress['v1-1-0']]
           setGuided(false)
           expand(false)
           show(activity)
