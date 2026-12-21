@@ -22,6 +22,7 @@ import {
 } from 'lucide-react'
 import { Assembly, Experiment, Scene, type Commands } from './Studio'
 import { Study } from './Study'
+import { FirstBits } from './FirstBits'
 import { done, lessons, modules, nameOf, startingPoints } from '@/lib/curriculum'
 import type { Lesson, Progress, SceneState, Tab } from '@/lib/types'
 
@@ -41,6 +42,7 @@ const tabs = [
 
 export function Workspace({ lesson: l, progress, update, open, go }: Props) {
   const [tab, setTab] = useState<Tab>(tabs[progress['p' + l.id]]?.k || 'studio')
+  const [guided, setGuided] = useState(l.id === '1-1' && (tab === 'studio' || tab === 'course'))
   const [state, setState] = useState<SceneState>()
   const [expanded, expand] = useState(false)
   const api = useRef<Commands | null>(null)
@@ -107,6 +109,18 @@ export function Workspace({ lesson: l, progress, update, open, go }: Props) {
     expand(!widen)
     requestAnimationFrame(() => scroller.current?.closest('.lab')?.scrollIntoView({ block: 'start' }))
   }
+  if (guided) {
+    return (
+      <FirstBits
+        onOpen={(activity) => {
+          setGuided(false)
+          expand(false)
+          show(activity)
+          window.scrollTo(0, 0)
+        }}
+      />
+    )
+  }
   return (
     <section className={widen ? 'workspace readingWidth' : 'workspace'}>
       <div className="workspaceHeader">
@@ -160,6 +174,19 @@ export function Workspace({ lesson: l, progress, update, open, go }: Props) {
           </button>
         </div>
       </div>
+      {l.id === '1-1' && (
+        <button
+          className="fbReturn"
+          onClick={() => {
+            api.current?.pause()
+            setGuided(true)
+            window.scrollTo(0, 0)
+          }}
+        >
+          <BookOpen size={18} />
+          {tr('Guided lesson · Count with lights', 'Leçon guidée · Compter avec des lampes')}
+        </button>
+      )}
       <div className="lab">
         <Scene id={l.id} sample={startSample.current} saved={initial.current} onUpdate={report} actions={api} />
         <div className="rail">
