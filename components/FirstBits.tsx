@@ -1,18 +1,15 @@
 'use client'
 
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useState } from 'react'
 import {
-  ArrowLeft,
   ArrowRight,
   ArrowRightLeft,
-  BookOpen,
-  Box,
   Check,
   ChevronDown,
   CircleHelp,
   CircuitBoard,
   Lightbulb,
-  List,
+  LockKeyhole,
   RotateCcw,
 } from 'lucide-react'
 import { tr } from '@/lib/locale'
@@ -20,8 +17,14 @@ import { Lamp } from './Lamp'
 import { BinaryTransform } from './BinaryTransform'
 import './first-bits.css'
 
-type Open = (activity: 'studio' | 'course' | 'practice') => void
-type Trial = { value: number; seen: number[]; choice?: number; hint?: boolean; padded?: boolean }
+type Trial = {
+  value: number
+  seen: number[]
+  choice?: number
+  hint?: boolean
+  padded?: boolean
+  textMode?: boolean
+}
 type Session = { step: number; attempts: Record<number, Trial> }
 const chapters = [
   {
@@ -47,14 +50,14 @@ const chapters = [
     ),
   },
   {
-    title: tr('How big should the next group be?', 'Combien de lampes ajouter ?'),
+    title: tr('What comes after three?', 'Comment dépasser trois lampes ?'),
     story: tr(
-      'With your two switches you can light 0, 1, 2 or 3 lamps. Each total should have just one setting. You want every total in order, with no gaps.',
-      'Avec tes deux boutons, tu peux allumer 0, 1, 2 ou 3 lampes. Tu veux continuer à compter sans sauter de nombre et garder un seul réglage par total.',
+      'The two switches on the right can light 0, 1, 2 or 3 lamps. Add a third switch. You want every total in order, with just one setting for each.',
+      'Les deux boutons de droite permettent d’allumer 0, 1, 2 ou 3 lampes. Tu ajoutes un troisième bouton. Tu veux pouvoir faire chaque total, une seule fois.',
     ),
     task: tr(
-      'Pick a group to connect to the new switch. Try a few sizes.',
-      'Choisis le nombre de lampes du nouveau bouton. Tu peux comparer plusieurs tailles.',
+      'Choose how many lamps to connect. Select any total to see which switches light up.',
+      'Choisis combien de lampes y brancher. Touche un total pour voir quels boutons l’allument.',
     ),
   },
   {
@@ -63,7 +66,10 @@ const chapters = [
       'Switches for 1, 2 and 4 lamps can light every total from 0 to 7. What is the first total you cannot make yet?',
       'Avec les groupes de 1, 2 et 4 lampes, tu peux faire tous les nombres de 0 à 7. Quel est le premier nombre que tu ne peux pas encore faire ?',
     ),
-    task: tr('Choose the size of your fourth group.', 'Choisis la taille du quatrième groupe.'),
+    task: tr(
+      'Choose a size for the fourth group. Try the switches to check.',
+      'Choisis la taille du quatrième groupe. Vérifie en jouant avec les boutons.',
+    ),
   },
   {
     title: tr('Let’s light 13 lamps', 'Allumons 13 lampes'),
@@ -123,14 +129,14 @@ const chapters = [
     ),
   },
   {
-    title: tr('The same bits can spell a letter', 'Comment 65 devient la lettre A'),
+    title: tr('One byte, two readings', 'Un octet, deux lectures'),
     story: tr(
-      'When you type A, a program can store 01000001. Read it as a number and you get 64 + 1. Read it as text using a shared table called UTF-8 and you get A.',
-      'Quand tu tapes A, un logiciel peut garder 01000001. En lisant un nombre, il obtient 64 + 1. Pour lire du texte, il suit une règle appelée UTF-8 qui associe ici 65 à la lettre A.',
+      'A seat display reads 01000001 as 64 + 1, or 65. A text display uses a rule called UTF-8. For this byte it shows the letter A. Only the reading rule changes.',
+      'Un panneau de sièges lit 01000001 comme 64 + 1, soit 65. Un panneau de texte suit une règle appelée UTF-8. Pour cet octet, il affiche A. Seule la règle de lecture change.',
     ),
     task: tr(
-      'The table assigns 66 to B. Change the switches to display B.',
-      'Dans cette table, B correspond à 66. Modifie les boutons pour afficher B.',
+      'Select “Text” to see the letter. Then change the switches to display B.',
+      'Choisis « Texte » pour voir la lettre. Modifie ensuite les boutons pour afficher B.',
     ),
   },
   {
@@ -155,11 +161,37 @@ const chapters = [
       'Lance l’animation ou déplace le curseur. Fais une pause sur les groupes avant de révéler les chiffres.',
     ),
   },
+  {
+    title: tr('From five switches to six', 'De cinq boutons à six'),
+    story: tr(
+      'The next sign has the same eight switches. Three are locked for now. All five on the right are on. Their largest seat number is 16 + 8 + 4 + 2 + 1 = 31.',
+      'Le panneau suivant a les mêmes huit boutons. On en bloque trois à gauche. Les cinq à droite sont allumés. Leur plus grand numéro est 16 + 8 + 4 + 2 + 1 = 31.',
+    ),
+    task: tr(
+      'We’ll turn off those five and use the sixth switch alone for the next seat. What value should it have?',
+      'Pour le siège suivant, on va éteindre ces cinq boutons et allumer le sixième seul. Quelle valeur doit-il avoir ?',
+    ),
+  },
+  {
+    title: tr('A code for each scene', 'Un code pour chaque ambiance'),
+    story: tr(
+      'At the lighting desk, two switches now select a whole scene. Each setting gets its own name. Even 00 is a choice. It sets the stage for night.',
+      'À la régie, deux boutons servent maintenant à choisir une ambiance. Chaque réglage porte un nom. Même 00 compte, c’est la nuit sur scène.',
+    ),
+    task: tr(
+      'Light the stage for the concert. Set the left switch to 1 and the right switch to 0.',
+      'Lance le concert. Mets le bouton de gauche sur 1 et celui de droite sur 0.',
+    ),
+  },
 ]
 
 // Activity IDs stay stable when a new demonstration is inserted.
-const sequence = [0, 1, 2, 3, 4, 12, 5, 6, 7, 8, 9, 10, 11]
-const initial = [1, 0, 0, 0, 0, 0, 11, 0, 13, 0, 65, 0, 0]
+const sequence = [0, 1, 2, 3, 4, 12, 5, 6, 7, 8, 9, 10, 11, 13, 14]
+export const firstSteps = sequence.map((id) => chapters[id].title)
+export function firstResume() {
+  return sequence.indexOf(resume().step)
+}
+const initial = [1, 0, 0, 0, 0, 0, 11, 0, 13, 0, 65, 0, 0, 31, 0]
 const powers = [128, 64, 32, 16, 8, 4, 2, 1]
 const sessionKey = 'strates.firstBits.pilot.1'
 function startTrial(step: number): Trial {
@@ -182,15 +214,18 @@ function resume(): Session {
           (trial.choice === undefined ||
             (id === '11' ? trial.choice === trial.value : options[Number(id)]?.includes(trial.choice))),
       )
-    )
+    ) {
+      // Previous sessions displayed text by default when the learner had reached B.
+      const decoder = data.attempts[10]
+      if (decoder?.value === 66 && decoder.textMode === undefined) decoder.textMode = true
       return data
+    }
   } catch {
     /* Storage is optional for this activity. */
   }
   return { step: 0, attempts: {} }
 }
 const code = (n: number, width: number) => n.toString(2).padStart(width, '0')
-const num = (n: number) => String(n).padStart(2, '0')
 function addition(value: number) {
   return powers.filter((w) => value & w).join(' + ') || '0'
 }
@@ -250,18 +285,40 @@ function LightingDesk({ step, value, toggle }: { step: number; value: number; to
   )
 }
 
-function RangeDemo({ step, size }: { step: number; size?: number }) {
+function RangeDemo({ step, trial, setValue }: { step: number; trial: Trial; setValue: (value: number) => void }) {
   const previous = step === 2 ? [2, 1] : [4, 2, 1]
   const span = 2 ** previous.length
+  const { choice: size, value: mask } = trial
+  // Distinct switch settings may give the same total when experimenting with a small group.
+  const old = mask & (span - 1)
+  const extra = mask & span ? (size ?? 0) : 0
   return (
     <div className="fbRange">
       <div className="fbRig">
-        {[size, ...previous].map((n, i) => (
-          <div key={i} className={i === 0 ? 'fbNew' : ''}>
-            {n ? <Lamps count={n} on={i === 0} /> : <span className="fbUnknown">?</span>}
-            <b>{n ?? '?'}</b>
-          </div>
-        ))}
+        {[size, ...previous].map((n, i) => {
+          const bit = i ? previous[i - 1] : span
+          const on = !!(bit & mask)
+          return (
+            <button
+              key={i}
+              className={i === 0 ? 'fbNew' : ''}
+              aria-label={i === 0 ? tr('New switch', 'Nouveau bouton') : tr('Group of ', 'Groupe de ') + n}
+              disabled={!n}
+              aria-pressed={on}
+              onClick={() => setValue(mask ^ bit)}
+            >
+              <span className="fbCluster">
+                {n ? <Lamps count={n} on={on} /> : <span className="fbUnknown">?</span>}
+              </span>
+              <b>{n ?? '?'}</b>
+              <Switch on={on} />
+            </button>
+          )
+        })}
+      </div>
+      <div className="fbEquation" role="status">
+        {extra ? extra + ' + ' : ''}
+        {addition(old)} <span>=</span> <b>{extra + old}</b>
       </div>
       {[false, true].map((on) => (
         <div className="fbSeries" key={String(on)}>
@@ -271,15 +328,102 @@ function RangeDemo({ step, size }: { step: number; size?: number }) {
           <div>
             {Array.from({ length: span }, (_, i) => {
               const n = on ? (size === undefined ? undefined : size + i) : i
+              const switches = on ? i + span : i
               return (
-                <b key={i} data-clash={size !== undefined && n !== undefined && n >= size && n < span}>
+                <button
+                  key={i}
+                  disabled={n === undefined}
+                  aria-pressed={mask === switches}
+                  aria-label={
+                    (on
+                      ? tr('New switch on', 'Nouveau bouton allumé')
+                      : tr('New switch off', 'Nouveau bouton éteint')) +
+                    ' · ' +
+                    (n ?? '?')
+                  }
+                  onClick={() => setValue(switches)}
+                  data-clash={size !== undefined && n !== undefined && n >= size && n < span}
+                >
                   {n ?? '·'}
-                </b>
+                </button>
               )
             })}
           </div>
         </div>
       ))}
+    </div>
+  )
+}
+
+function NextSeat({ trial, setValue }: { trial: Trial; setValue: (n: number) => void }) {
+  const active = trial.choice === 32
+  const value = active ? trial.value : 31
+  return (
+    <div className="fbByte">
+      <span>
+        {active
+          ? tr('Six switches available', 'Six boutons disponibles')
+          : tr('Five switches available', 'Cinq boutons disponibles')}
+      </span>
+      <div className="fbDigits fbCarry">
+        {powers.map((w) => {
+          const locked = w > (active ? 32 : 16)
+          return (
+            <div key={w} data-lit={!!(value & w)} data-locked={locked} className={w === 32 ? 'fbSixth' : ''}>
+              <span>{locked ? (w === 32 ? '?' : '·') : w}</span>
+              <b>
+                {locked ? <LockKeyhole size={18} aria-label={tr('Locked', 'Bloqué')} /> : Number(!!(value & w))}
+              </b>
+            </div>
+          )
+        })}
+      </div>
+      <div className="fbEquation" role="status">
+        {addition(value)} <span>=</span> <b>{value}</b>
+      </div>
+      {active && (
+        <div className="fbCompare">
+          {[31, 32, 33].map((n) => (
+            <button key={n} onClick={() => setValue(n)} aria-pressed={value === n}>
+              {tr('Seat ', 'Siège ')}
+              {n}
+            </button>
+          ))}
+        </div>
+      )}
+    </div>
+  )
+}
+
+function LightingCues({ value, setValue }: { value: number; setValue: (n: number) => void }) {
+  const names = [tr('Night', 'Nuit'), tr('Dawn', 'Aube'), 'Concert', tr('Day', 'Jour')]
+  return (
+    <div className="fbCues">
+      <div className="fbStage" data-cue={value} aria-hidden>
+        <i />
+        <i />
+        <i />
+        <div className="fbScenery" />
+        <div className="fbMic" />
+      </div>
+      <div className="fbEquation" role="status">
+        {code(value, 2)} <ArrowRight /> <b>{names[value]}</b>
+      </div>
+      <div className="fbCueSwitches">
+        {[2, 1].map((bit) => (
+          <button key={bit} onClick={() => setValue(value ^ bit)} aria-pressed={!!(value & bit)}>
+            {bit === 2 ? tr('Left', 'Gauche') : tr('Right', 'Droite')} <Switch on={!!(value & bit)} />
+          </button>
+        ))}
+      </div>
+      <div className="fbCompare fbCueNames">
+        {names.map((name, n) => (
+          <button key={n} onClick={() => setValue(n)} aria-pressed={n === value}>
+            <b>{code(n, 2)}</b>
+            {name}
+          </button>
+        ))}
+      </div>
     </div>
   )
 }
@@ -352,18 +496,27 @@ function ByteDesk({
   trial,
   toggle,
   solved,
+  readAs,
 }: {
   step: number
   trial: Trial
   toggle: (w: number) => void
   solved: boolean
+  readAs: (textMode: boolean) => void
 }) {
   const { value, padded, hint } = trial
   const readOnly = step === 6 || step === 8
   const hide = step === 6 && !solved
   const masking = step === 11 && !solved && !hint
   const width = step === 6 || (step === 8 && !padded) ? 4 : 8
-  const letter = value >= 65 && value <= 90 ? String.fromCharCode(value) : '·'
+  const letter =
+    value > 127
+      ? tr('Incomplete or invalid byte', 'Octet incomplet ou invalide')
+      : value < 32 || value === 127
+        ? tr('Control character', 'Caractère de contrôle')
+        : value === 32
+          ? tr('Space', 'Espace')
+          : String.fromCharCode(value)
   return (
     <div className="fbByte">
       <span>
@@ -387,9 +540,19 @@ function ByteDesk({
       )}
       {step === 10 && (
         <>
-          <div className="fbLetter">
-            <span>{tr('Capital letters', 'Majuscules')} A–Z</span>
-            <strong>{letter}</strong>
+          <div className="fbCompare" role="group" aria-label={tr('Reading rule', 'Règle de lecture')}>
+            <button aria-pressed={!trial.textMode} onClick={() => readAs(false)}>
+              {tr('Number', 'Nombre')}
+            </button>
+            <button aria-pressed={!!trial.textMode} onClick={() => readAs(true)}>
+              {tr('Text', 'Texte')} · UTF-8
+            </button>
+          </div>
+          <div className="fbLetter" role="status">
+            <span>
+              {trial.textMode ? tr('Text display', 'Panneau de texte') : tr('Seat display', 'Panneau de sièges')}
+            </span>
+            <strong data-long={trial.textMode && letter.length > 1}>{trial.textMode ? letter : value}</strong>
           </div>
           <div className="fbAlphabet">
             {[65, 66, 67, 68, 69].map((n) => (
@@ -412,8 +575,15 @@ function ByteDesk({
   )
 }
 
-const options: Record<number, number[]> = { 2: [3, 4, 5], 3: [7, 8, 9], 6: [3, 11, 13, 1011], 9: [254, 255, 256] }
-const answers: Record<number, number> = { 2: 4, 3: 8, 6: 11, 9: 256 }
+const options: Record<number, number[]> = {
+  2: [3, 4, 5],
+  3: [7, 8, 9],
+  6: [3, 11, 13, 1011],
+  9: [254, 255, 256],
+  13: [31, 32, 33],
+  14: [2, 3, 4],
+}
+const answers: Record<number, number> = { 2: 4, 3: 8, 6: 11, 9: 256, 13: 32, 14: 4 }
 function passed(step: number, t: Trial) {
   switch (step) {
     case 0:
@@ -429,11 +599,13 @@ function passed(step: number, t: Trial) {
     case 8:
       return !!t.padded
     case 10:
-      return t.value === 66
+      return t.value === 66 && t.textMode === true
     case 11:
       return t.value === 19 && t.choice === 19
     case 12:
-      return !!t.seen.includes(1)
+      return t.seen.includes(1)
+    case 14:
+      return t.seen.includes(2) && t.choice === answers[14]
     default:
       return t.choice === answers[step]
   }
@@ -485,8 +657,17 @@ const conclusions = [
     '64 + 2 = 66. Les mêmes bits, 01000010, peuvent désigner le nombre 66 ou la lettre B. Une règle qui associe du texte à des suites de bits s’appelle un encodage.',
   ),
   tr(
-    '00010011 tells the sign to add 16, 2 and 1. Each 1 has a different job because of its position. Can you explain to your friend why the group after 16 would need 32 lamps?',
-    '00010011 demande au panneau d’ajouter 16, 2 et 1. Le rôle de chaque 1 dépend de sa place. Peux-tu expliquer à ton amie pourquoi le groupe après 16 doit avoir 32 lampes ?',
+    '00010011 tells the sign to add 16, 2 and 1. Each 1 has a different job because of its position. The three larger groups stay off because even the smallest of them would exceed 19.',
+    '00010011 demande au panneau d’ajouter 16, 2 et 1. Le rôle de chaque 1 dépend de sa place. Les trois plus grands groupes restent éteints, car même le plus petit dépasserait 19.',
+  ),
+  '', // The 3D demonstration has its own explanation.
+  tr(
+    'At 31, all five switches on the right are on. At 32, the sixth takes over. At 33, the rightmost switch adds 1.',
+    'Pour 31, les cinq boutons de droite sont allumés. Pour 32, le sixième suffit. Pour 33, le bouton de droite ajoute 1.',
+  ),
+  tr(
+    'Two switches give four codes, 00, 01, 10 and 11. Add a third switch and each code gets two versions. You can now choose eight scenes.',
+    'Deux boutons donnent quatre codes, 00, 01, 10 et 11. Ajoute un troisième bouton et chaque code existe en deux versions. Tu peux choisir huit ambiances.',
   ),
 ]
 
@@ -502,8 +683,8 @@ const extra = [
   [
     tr('What do the two rows show?', 'Comment lire les deux lignes ?'),
     tr(
-      'The top row lists all the old totals. The second row adds your new group to each of them. Compare where one row ends and the other begins.',
-      'En haut, tu vois tous les anciens totaux. En bas, tu retrouves les mêmes avec le nouveau groupe en plus. Compare la fin de la première ligne et le début de la seconde.',
+      'Choose 4 lamps. Touch 2 above, then 6 below. The pair stays on. The new group adds four more lamps.',
+      'Choisis 4 lampes. Touche le 2 en haut puis le 6 en dessous. La paire reste allumée. Le nouveau groupe ajoute quatre lampes.',
     ),
   ],
   [
@@ -567,6 +748,21 @@ const extra = [
     tr(
       '32 is too large. Start with 16, then make the missing 3 with the smaller groups.',
       '32 dépasse la cible. Essaie 16, puis cherche comment faire les 3 qui manquent avec les petits groupes.',
+    ),
+  ],
+  [],
+  [
+    tr('Why turn the five off?', 'Pourquoi éteindre les cinq ?'),
+    tr(
+      'The sixth switch already provides the full amount. Leaving the five on would add another 31.',
+      'Le sixième bouton suffit à lui seul. Si tu laisses les cinq autres allumés, tu ajoutes encore 31.',
+    ),
+  ],
+  [
+    tr('How do I count the codes?', 'Comment compter les codes ?'),
+    tr(
+      'Start with the left switch off. Try each position of the right one. Turn on the left switch and repeat.',
+      'Éteins le bouton de gauche. Essaie chaque position du bouton de droite. Allume le bouton de gauche et recommence.',
     ),
   ],
 ]
@@ -682,6 +878,11 @@ function feedback(step: number, t: Trial) {
         )
       return ''
     case 10:
+      if (!t.textMode)
+        return tr(
+          'Switch to Text. Watch the display while the eight bits stay still.',
+          'Passe en mode Texte. Observe le panneau pendant que les huit bits restent identiques.',
+        )
       return value === 65
         ? tr(
             'You have A. Keep the 64 and change the small groups on the right.',
@@ -691,6 +892,30 @@ function feedback(step: number, t: Trial) {
             'B needs 64 + 2. Leave only those two switches on.',
             'Pour B, il faut 64 + 2. Garde uniquement ces deux boutons allumés.',
           )
+    case 13:
+      if (choice === 31)
+        return tr(
+          'The five switches already give 31. The sixth would repeat it.',
+          'Les cinq boutons donnent déjà 31. Le sixième ferait doublon.',
+        )
+      if (choice === 33)
+        return tr(
+          'Going straight from 31 to 33 would skip a seat.',
+          'Passer directement de 31 à 33 laisserait un siège sans numéro.',
+        )
+      return ''
+    case 14:
+      if (choice === 2)
+        return tr(
+          'There are two switches. Each has two positions. Count the different pairs of positions.',
+          'Tu as deux boutons. Chacun a deux positions. Compte les paires de positions possibles.',
+        )
+      if (choice === 3)
+        return tr(
+          'Remember the night scene. Both switches off is a valid code.',
+          'Pense à la nuit. Les deux boutons éteints forment aussi un code.',
+        )
+      return ''
     case 11:
       if (choice == null) return ''
       return tr(
@@ -718,71 +943,73 @@ function helpText(step: number, trial: Trial) {
       tr('Turn both groups on.', 'Allume les deux groupes.'),
     ][missing]
   }
-  if (step === 11 && passed(step, trial))
-    return tr(
-      '1 + 2 + 4 + 8 + 16 = 31. The next number you need is 32.',
-      '1 + 2 + 4 + 8 + 16 = 31. Le premier nombre qui manque est 32.',
-    )
+  if (step === 11 && passed(step, trial)) return ''
   return extra[step][1]
 }
 
-export function FirstBits({ onOpen }: { onOpen?: Open }) {
-  const [session, save] = useState<Session>(resume)
-  const { step, attempts } = session
+export function FirstBits({ index, onReady }: { index: number; onReady: (ready: boolean) => void }) {
+  const [attempts, save] = useState(() => resume().attempts)
+  const step = sequence[index]
   const trial = attempts[step] ?? startTrial(step)
   const { value, seen, choice, hint } = trial
   const solved = passed(step, trial)
-  const position = sequence.indexOf(step)
-  const final = position === sequence.length - 1
-  const title = useRef<HTMLHeadingElement>(null)
-  const chapter = chapters[step]
+  useEffect(() => {
+    onReady(solved)
+  }, [onReady, solved, index])
+  const chapter =
+    step === 13 && solved
+      ? {
+          title: chapters[step].title,
+          story: tr(
+            'The sixth switch is now available. The two on the far left remain locked. Select a seat and watch which switches the sign uses.',
+            'Le sixième bouton est disponible. Les deux à gauche restent bloqués. Choisis un siège et observe les boutons utilisés par le panneau.',
+          ),
+          task: tr('Compare seats 31, 32 and 33.', 'Compare les sièges 31, 32 et 33.'),
+        }
+      : chapters[step]
   const explain = feedback(step, trial)
   const help = helpText(step, trial)
   const guessing = step === 2 || step === 3
   const fullByte = step === 9 && seen.includes(255)
-  const instruction = fullByte
+  const foundConcert = step === 14 && seen.includes(2)
+  const instruction = foundConcert
     ? tr(
-        'The last ticket is 255. How many tickets are there, including 0?',
-        'Le dernier ticket est le 255. Combien de tickets as-tu en comptant le 0 ?',
+        'How many different scenes can you select with just those two switches?',
+        'Combien d’ambiances différentes peux-tu choisir avec ces deux boutons ?',
       )
-    : chapter.task
-  const chapterGroup =
-    step < 2
-      ? tr('The switches', 'Les interrupteurs')
-      : step < 7 || step === 12
-        ? tr('Counting', 'Compter')
-        : step < 10
-          ? tr('Inside a computer', 'Dans un ordinateur')
-          : tr('Sending a message', 'Transmettre un message')
+    : fullByte
+      ? tr(
+          'The last ticket is 255. How many tickets are there, including 0?',
+          'Le dernier ticket est le 255. Combien de tickets as-tu en comptant le 0 ?',
+        )
+      : chapter.task
   const [resetKey, refresh] = useState(0)
   useEffect(() => {
     try {
-      sessionStorage.setItem(sessionKey, JSON.stringify(session))
+      sessionStorage.setItem(sessionKey, JSON.stringify({ step, attempts }))
     } catch {
       /* The exercise still works without storage. */
     }
-  }, [session])
+  }, [step, attempts])
   function change(patch: Partial<Trial>) {
-    save({ step, attempts: { ...attempts, [step]: { ...trial, ...patch } } })
+    save({ ...attempts, [step]: { ...trial, ...patch } })
   }
   function setValue(n: number) {
     change({
       value: n,
       seen: seen.includes(n) ? seen : [...seen, n],
       ...(step === 1 ? { hint: false } : {}),
-      ...(final ? { choice: undefined, hint: solved ? false : hint } : {}),
+      ...(step === 11 ? { choice: undefined, hint: solved ? false : hint } : {}),
     })
   }
-  function go(n: number, restart = false) {
-    save({ step: n, attempts: restart ? {} : attempts })
-    requestAnimationFrame(() => {
-      title.current?.focus({ preventScroll: true })
-      window.scrollTo({ top: 0, behavior: 'instant' })
-    })
+  function choose(n: number) {
+    if (guessing) change({ choice: n, value: value | answers[step] })
+    else if (step === 13) change({ choice: n, value: n === 32 ? 32 : 31 })
+    else change({ choice: n })
   }
   const toggle = (w: number) => setValue(value ^ w)
   const panelName =
-    step <= 5
+    step <= 5 || step === 14
       ? tr('Lighting desk', 'Régie lumière')
       : step === 6
         ? tr('Cue sheet', 'Fiche de réglage')
@@ -790,129 +1017,89 @@ export function FirstBits({ onOpen }: { onOpen?: Open }) {
           ? tr('Electrical signal', 'Signal électrique')
           : step === 10
             ? tr('Text decoder', 'Lecture du texte')
-            : step === 11
+            : step === 11 || step === 13
               ? tr('Seat number', 'Numéro de siège')
               : tr('Number display', 'Afficheur')
-  const PanelIcon = step <= 5 ? Lightbulb : CircuitBoard
+  const PanelIcon = step <= 5 || step === 14 ? Lightbulb : CircuitBoard
   return (
-    <section className="fbLesson">
-      <header className="fbToolbar">
-        <div className="fbTrail">
-          <strong>{tr('Lesson 01', 'Leçon 01')}</strong>
-          <span>/</span>
-          {tr('Counting with lights', 'Compter avec des lampes')}
+    <>
+      <div
+        key={step}
+        className="journeyScene fbBoard"
+        data-stage={step}
+        role="group"
+        aria-label={step === 12 ? tr('3D · From lamps to digits', '3D · Des lampes aux chiffres') : panelName}
+      >
+        <div className="fbBar">
+          <span>
+            <PanelIcon size={17} />
+            {step === 12 ? tr('3D · From lamps to digits', '3D · Des lampes aux chiffres') : panelName}
+          </span>
+          <button
+            aria-label={tr('Reset this step', 'Réinitialiser cette étape')}
+            title={tr('Reset this step', 'Réinitialiser cette étape')}
+            onClick={() => {
+              refresh(resetKey + 1)
+              save({ ...attempts, [step]: startTrial(step) })
+            }}
+          >
+            <RotateCcw size={17} />
+          </button>
         </div>
-        <div className="fbTools">
-          <label className="fbMenu">
-            <List size={17} />
-            {tr('Steps', 'Étapes')}
-            <ChevronDown size={15} />
-            <select
-              value={step}
-              aria-label={tr('Go to step', 'Aller à une étape')}
-              onChange={(e) => go(Number(e.target.value))}
-            >
-              {sequence.map((id, i) => (
-                <option key={id} value={id}>
-                  {num(i + 1)} · {id === 12 ? '3D · ' : ''}
-                  {chapters[id].title}
-                </option>
-              ))}
-            </select>
-          </label>
-          {onOpen && (
-            <button onClick={() => onOpen('studio')}>
-              <Box size={17} />
-              {tr('3D lab', 'Atelier 3D')}
-            </button>
-          )}
-        </div>
-      </header>
-      <div className="fbLayout" key={step}>
-        <div className="fbIntro">
-          <div className="fbPace">
-            <span>{chapterGroup}</span>
-            <span>
-              {tr('Step', 'Étape')} {position + 1} / {sequence.length}
-            </span>
-          </div>
-          <div className="fbTrack" aria-hidden>
-            {sequence.map((i) => (
-              <i
-                key={i}
-                data-step={step === i ? 'here' : attempts[i] && passed(i, attempts[i]) ? 'done' : 'later'}
-              />
+        {step === 12 ? (
+          <BinaryTransform key={resetKey} initialFrame={solved ? 1 : 0} done={() => setValue(1)} />
+        ) : guessing ? (
+          <RangeDemo step={step} trial={trial} setValue={setValue} />
+        ) : step === 13 ? (
+          <NextSeat trial={trial} setValue={setValue} />
+        ) : step === 14 ? (
+          <LightingCues value={value} setValue={setValue} />
+        ) : step <= 5 ? (
+          <LightingDesk step={step} value={value} toggle={toggle} />
+        ) : step === 7 ? (
+          <Wire on={!!value} flip={() => toggle(1)} />
+        ) : (
+          <ByteDesk
+            step={step}
+            trial={trial}
+            toggle={toggle}
+            solved={solved}
+            readAs={(textMode) => change({ textMode })}
+          />
+        )}
+      </div>
+      <div className="journeyCopy fbResponse">
+        <h2>{chapter.title}</h2>
+        <p>{chapter.story}</p>
+        <p className="fbTask">{instruction}</p>
+        {step === 1 && (
+          <div className="fbLog" aria-label={tr('Your lighting log', 'Ta fiche de réglages')}>
+            {[0, 1, 2, 3].map((n) => (
+              <span key={n} data-found={seen.includes(n)} data-active={n === value}>
+                {seen.includes(n) ? (
+                  <>
+                    <b>{code(n, 2)}</b>
+                    <ArrowRight size={14} />
+                    {n}
+                  </>
+                ) : (
+                  '?'
+                )}
+              </span>
             ))}
           </div>
-          <h1 tabIndex={-1} ref={title}>
-            {chapter.title}
-          </h1>
-          <p>{chapter.story}</p>
-          <p className="fbTask">
-            <ArrowRight size={19} />
-            {instruction}
-          </p>
-        </div>
-        <div
-          className="fbBoard"
-          data-stage={step}
-          role="group"
-          aria-label={step === 12 ? tr('3D · From lamps to digits', '3D · Des lampes aux chiffres') : panelName}
-        >
-          <div className="fbBar">
-            <span>
-              <PanelIcon size={17} />
-              {step === 12 ? tr('3D · From lamps to digits', '3D · Des lampes aux chiffres') : panelName}
-            </span>
-            <button
-              aria-label={tr('Reset this step', 'Réinitialiser cette étape')}
-              title={tr('Reset this step', 'Réinitialiser cette étape')}
-              onClick={() => {
-                refresh(resetKey + 1)
-                save({ step, attempts: { ...attempts, [step]: startTrial(step) } })
-              }}
-            >
-              <RotateCcw size={17} />
-            </button>
-          </div>
-          {step === 12 ? (
-            <BinaryTransform key={resetKey} initialFrame={solved ? 1 : 0} done={() => setValue(1)} />
-          ) : guessing ? (
-            <RangeDemo step={step} size={choice} />
-          ) : step <= 5 ? (
-            <LightingDesk step={step} value={value} toggle={toggle} />
-          ) : step === 7 ? (
-            <Wire on={!!value} flip={() => toggle(1)} />
-          ) : (
-            <ByteDesk step={step} trial={trial} toggle={toggle} solved={solved} />
-          )}
-        </div>
-        <div className="fbResponse">
-          {step === 1 && (
-            <div className="fbLog" aria-label={tr('Your lighting log', 'Ta fiche de réglages')}>
-              {[0, 1, 2, 3].map((n) => (
-                <span key={n} data-found={seen.includes(n)} data-active={n === value}>
-                  {seen.includes(n) ? (
-                    <>
-                      <b>{code(n, 2)}</b>
-                      <ArrowRight size={14} />
-                      {n}
-                    </>
-                  ) : (
-                    '?'
-                  )}
-                </span>
-              ))}
-            </div>
-          )}
-          {options[step] && (step !== 9 || fullByte) && (
+        )}
+        {!(step === 13 && solved) &&
+          options[step] &&
+          (step !== 9 || fullByte) &&
+          (step !== 14 || foundConcert) && (
             <div className="fbChoices">
               {options[step].map((n) => (
                 <button
                   key={n}
                   aria-pressed={choice === n}
                   data-ok={choice === n && solved}
-                  onClick={() => change({ choice: n })}
+                  onClick={() => choose(n)}
                 >
                   {n}
                   {guessing ? tr(' lamps', ' lampes') : ''}
@@ -920,87 +1107,49 @@ export function FirstBits({ onOpen }: { onOpen?: Open }) {
               ))}
             </div>
           )}
-          {step === 8 && (
-            <button
-              className="fbAction"
-              aria-pressed={!!trial.padded}
-              onClick={() => change({ padded: !trial.padded })}
-            >
-              <ArrowRightLeft size={17} />
-              {trial.padded
-                ? tr('Compare with four bits', 'Revoir les quatre bits')
-                : tr('Add four zeros on the left', 'Ajouter quatre zéros à gauche')}
-            </button>
-          )}
-          {step === 9 && !fullByte && (
-            <button className="fbAction" onClick={() => setValue(255)}>
-              {tr('Turn all eight on', 'Tout allumer')}
-            </button>
-          )}
-          {step === 11 && !solved && (
-            <button className="fbAction" onClick={() => change({ choice: value, hint: false })}>
-              {tr('Check my message', 'Vérifier mon message')}
-            </button>
-          )}
-          <div role="status" aria-atomic="true" className="fbStatus">
-            {explain && (
-              <div className="fbFeedback" data-ok={solved}>
-                {solved ? <Check size={19} strokeWidth={2.6} /> : <Lightbulb size={19} />}
-                <p>{explain}</p>
-              </div>
-            )}
-          </div>
-          {help && (
-            <div className="fbHelp">
-              <button aria-expanded={!!hint} onClick={() => change({ hint: !hint })}>
-                <CircleHelp size={17} />
-                {final && solved
-                  ? tr('Compare your explanation', 'Comparer ton explication')
-                  : step === 1 && solved
-                    ? tr('Why put two lamps on the left?', 'Pourquoi deux lampes à gauche ?')
-                    : extra[step][0]}
-                <ChevronDown size={15} />
-              </button>
-              {hint && <p>{help}</p>}
+        {step === 8 && (
+          <button
+            className="fbAction"
+            aria-pressed={!!trial.padded}
+            onClick={() => change({ padded: !trial.padded })}
+          >
+            <ArrowRightLeft size={17} />
+            {trial.padded
+              ? tr('Compare with four bits', 'Revoir les quatre bits')
+              : tr('Add four zeros on the left', 'Ajouter quatre zéros à gauche')}
+          </button>
+        )}
+        {step === 9 && !fullByte && (
+          <button className="fbAction" onClick={() => setValue(255)}>
+            {tr('Turn all eight on', 'Tout allumer')}
+          </button>
+        )}
+        {step === 11 && !solved && (
+          <button className="fbAction" onClick={() => change({ choice: value, hint: false })}>
+            {tr('Check my message', 'Vérifier mon message')}
+          </button>
+        )}
+        <div role="status" aria-atomic="true" className="fbStatus">
+          {explain && (
+            <div className="fbFeedback" data-ok={solved}>
+              {solved ? <Check size={19} strokeWidth={2.6} /> : <Lightbulb size={19} />}
+              <p>{explain}</p>
             </div>
           )}
-          {final && solved && onOpen && (
-            <button className="fbAction" onClick={() => onOpen('course')}>
-              <BookOpen size={17} />
-              {tr('Review with diagrams', 'Revoir les explications')}
-            </button>
-          )}
         </div>
-        <footer className="fbNav">
-          {step > 0 ? (
-            <button onClick={() => go(sequence[position - 1])}>
-              <ArrowLeft size={17} />
-              {tr('Back', 'Retour')}
+        {help && (
+          <div className="fbHelp">
+            <button aria-expanded={!!hint} onClick={() => change({ hint: !hint })}>
+              <CircleHelp size={17} />
+              {step === 1 && solved
+                ? tr('Why put two lamps on the left?', 'Pourquoi deux lampes à gauche ?')
+                : extra[step][0]}
+              <ChevronDown size={15} />
             </button>
-          ) : (
-            <span />
-          )}
-          {final && solved && !onOpen ? (
-            <button className="fbNext" onClick={() => go(0, true)}>
-              <RotateCcw size={17} />
-              {tr('Try again', 'Recommencer')}
-            </button>
-          ) : (
-            <button
-              className="fbNext"
-              disabled={!solved}
-              onClick={() => (final ? onOpen?.('practice') : go(sequence[position + 1]))}
-            >
-              {final
-                ? tr('Practice', 'Exercices')
-                : step === 4
-                  ? tr('See 13 in 3D', 'Voir 13 en 3D')
-                  : tr('Continue', 'Continuer')}
-              <ArrowRight size={18} />
-            </button>
-          )}
-        </footer>
+            {hint && <p>{help}</p>}
+          </div>
+        )}
       </div>
-    </section>
+    </>
   )
 }

@@ -14,8 +14,8 @@ const KEY = 'strates.cursus.fr.1'
 const read = () =>
   reliable({ type: 'Strates-v1', progress: JSON.parse(localStorage.getItem(KEY) ?? '{}') }, modules, lessons)
 const menu = [
-  { route: 'cours', label: tr('Lab', 'Atelier'), Icon: Box },
   { route: 'parcours', label: tr('Course', 'Parcours'), Icon: Map },
+  { route: 'cours', label: tr('My lesson', 'Ma leçon'), Icon: Box },
   { route: 'revisions', label: tr('Review', 'Révisions'), Icon: CalendarClock },
   { route: 'carnet', label: tr('Notebook', 'Carnet'), Icon: NotebookPen },
 ]
@@ -123,57 +123,59 @@ export default function App() {
         : view
   return (
     <>
-      <header className="topNav">
-        <div className="shell">
-          <button
-            className="brand"
-            onClick={() => go('cours/' + l.id)}
-            aria-label={tr('Strates, my lab', 'Strates, mon atelier')}
-          >
-            <img alt="" src="/favicon.svg" />
-            Strates
-          </button>
-          <nav aria-label={tr('Main navigation', 'Navigation principale')}>
-            {menu.map(({ route, label, Icon }) => (
-              <button
-                key={route}
-                aria-current={route === current ? 'page' : undefined}
-                onClick={() => go(route === 'cours' ? 'cours/' + l.id : route)}
-              >
-                <Icon />
-                {label}
-                {route === 'revisions' && !!due && <sup>{due}</sup>}
+      {!atelier && (
+        <header className="topNav">
+          <div className="shell">
+            <button
+              className="brand"
+              onClick={() => go('parcours')}
+              aria-label={tr('Strates, course', 'Strates, parcours')}
+            >
+              <img alt="" src="/favicon.svg" />
+              Strates
+            </button>
+            <nav aria-label={tr('Main navigation', 'Navigation principale')}>
+              {menu.map(({ route, label, Icon }) => (
+                <button
+                  key={route}
+                  aria-current={route === current ? 'page' : undefined}
+                  onClick={() => go(route === 'cours' ? 'cours/' + l.id : route)}
+                >
+                  <Icon />
+                  {label}
+                  {route === 'revisions' && !!due && <sup>{due}</sup>}
+                </button>
+              ))}
+            </nav>
+            <div className="rightNav">
+              <button onClick={() => open('lexique')}>
+                <BookOpen />
+                {tr('Glossary', 'Lexique')}
               </button>
-            ))}
-          </nav>
-          <div className="rightNav">
-            <button onClick={() => open('lexique')}>
-              <BookOpen />
-              {tr('Glossary', 'Lexique')}
-            </button>
-            <button
-              className="locale"
-              lang={english ? 'fr' : 'en'}
-              onClick={switchLanguage}
-              aria-label={tr('Passer en français', 'Switch to English')}
-              title={tr('Français', 'English')}
-            >
-              {tr('FR', 'EN')}
-            </button>
-            <button
-              className="find"
-              onClick={() => open('search')}
-              title={tr('Search', 'Rechercher')}
-              aria-label={tr('Search', 'Rechercher')}
-            >
-              <Search />
-              <span>{tr('Search', 'Rechercher')}</span>
-              <kbd>⌘ K</kbd>
-            </button>
+              <button
+                className="locale"
+                lang={english ? 'fr' : 'en'}
+                onClick={switchLanguage}
+                aria-label={tr('Passer en français', 'Switch to English')}
+                title={tr('Français', 'English')}
+              >
+                {tr('FR', 'EN')}
+              </button>
+              <button
+                className="find"
+                onClick={() => open('search')}
+                title={tr('Search', 'Rechercher')}
+                aria-label={tr('Search', 'Rechercher')}
+              >
+                <Search />
+                <span>{tr('Search', 'Rechercher')}</span>
+                <kbd>⌘ K</kbd>
+              </button>
+            </div>
           </div>
-        </div>
-      </header>
-      <main className="shell">
+        </header>
+      )}
+      <main className={atelier ? 'lessonPage' : 'shell'}>
         {error && (
           <p role="alert" className="callout">
             {tr(

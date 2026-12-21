@@ -273,22 +273,22 @@ export function Guide(props: PanelProps) {
           <h3>{tr('Explore', 'Découvrir')}</h3>
           <p>
             {tr(
-              'New to computing? Start with the switches. Rotate the model, try the controls, pause the animation and predict the next step.',
-              'Si tu pars de zéro, commence par les interrupteurs. Dans l’atelier, tourne le modèle et essaie les commandes. Mets l’animation en pause et prédis la suite.',
+              'Start with one switch. Follow each instruction, then choose Continue. Select the step number to revisit any part of the lesson.',
+              'Commence par un interrupteur. Suis la consigne et choisis Continuer. Le numéro de l’étape ouvre le plan de la leçon.',
             )}
           </p>
           <h3>{tr('Take your time', 'Prendre le temps')}</h3>
           <p>
             {tr(
-              'Read the lesson. Work through the example on paper. Next time, open Measure. Write your prediction, change one setting and compare results.',
-              'Ouvre le cours et refais l’exemple sur papier. À ta prochaine séance, passe à Mesures. Note ta prédiction, fais varier un seul paramètre et confronte les résultats.',
+              'Rotate the model, pause the animation and change a setting. Resources contains the full text and readings. Resume here on this browser.',
+              'Tourne la scène, mets l’animation en pause et change un réglage. Tu retrouves le texte et les lectures dans Ressources. Tu peux reprendre ici sur ce navigateur.',
             )}
           </p>
           <h3>{tr('Reconstruct the reasoning', 'Retrouver le raisonnement')}</h3>
           <p>
             {tr(
-              'The next day, open Practice. Solve the problems and explain the mechanism from memory. Complete the lesson to schedule reviews.',
-              'Le lendemain, ouvre Exercices. Résous les calculs, puis explique le mécanisme de mémoire. Une fois la leçon validée, les rappels apparaissent dans Révisions.',
+              'Solve one exercise at a time. Explain the mechanism from memory. Complete the lesson to schedule reviews.',
+              'Résous un exercice à la fois. Explique le mécanisme de mémoire. Une fois la leçon validée, les rappels apparaissent dans Révisions.',
             )}
           </p>
           <p>
@@ -314,12 +314,6 @@ export function Curriculum({ progress: p, go, lesson: l }: Nav) {
   const fresh = !hasStudyHistory(p)
   const current = fresh ? lessons[0] : l
   const mod = modules[current.i]
-  const activity = [
-    tr('Lab', 'Atelier'),
-    tr('Learn', 'Cours'),
-    tr('Measure', 'Mesures'),
-    tr('Practice', 'Exercices'),
-  ][p['p' + current.id] ?? 0]
   const moduleLabel = (i: number) => 'Module ' + String(order.indexOf(i) + 1).padStart(2, '0')
   const title = nameOf(current)
   const action = fresh
@@ -353,8 +347,7 @@ export function Curriculum({ progress: p, go, lesson: l }: Nav) {
           </div>
           <h2>{title}</h2>
           <p>
-            {tr('Lesson', 'Leçon')} {current.j + 1} {tr('of', 'sur')} {mod.lessons.length} <span>·</span>{' '}
-            {activity}
+            {tr('Lesson', 'Leçon')} {current.j + 1} {tr('of', 'sur')} {mod.lessons.length}
           </p>
           <button className="btn" onClick={() => go('cours/' + current.id)}>
             <Play size={16} fill="currentColor" />
@@ -362,7 +355,6 @@ export function Curriculum({ progress: p, go, lesson: l }: Nav) {
           </button>
         </div>
       </section>
-      <Paths go={go} />
       <div className="progressHeader">
         <div>
           <h2>{tr('All modules', 'Tous les modules')}</h2>
@@ -382,8 +374,8 @@ export function Curriculum({ progress: p, go, lesson: l }: Nav) {
         {order.map((i) => {
           const m = modules[i]
           return (
-            <section key={m.title} className="module">
-              <div className="moduleHead">
+            <details key={m.title} className="module" open={m === mod}>
+              <summary className="moduleHead">
                 <div>
                   <div className="eyebrow">{moduleLabel(i)}</div>
                   <h2>{m.title}</h2>
@@ -392,7 +384,7 @@ export function Curriculum({ progress: p, go, lesson: l }: Nav) {
                 <span>
                   {m.lessons.filter((v) => done(v, p)).length} / {m.lessons.length}
                 </span>
-              </div>
+              </summary>
               <div className="results">
                 {m.lessons.map((v) => (
                   <button
@@ -420,10 +412,14 @@ export function Curriculum({ progress: p, go, lesson: l }: Nav) {
                   {m.caseTitle}
                 </span>
               </button>
-            </section>
+            </details>
           )
         })}
       </div>
+      <details className="sidePaths">
+        <summary>{tr('Explore other topics and courses', 'Explorer d’autres sujets et cours')}</summary>
+        <Paths go={go} />
+      </details>
     </section>
   )
 }

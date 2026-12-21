@@ -3,7 +3,7 @@ import { tr, english, normalizeNumber } from '@/lib/locale'
 import { Prediction } from './Paths'
 import { GuidedReading } from './Readings'
 
-import { useId, useRef, useState } from 'react'
+import { useId, useState } from 'react'
 import type { ReactNode, PointerEvent } from 'react'
 import {
   BookOpen,
@@ -16,16 +16,13 @@ import {
   Plus,
   RotateCcw,
   Shuffle,
-  X,
-  EyeOff,
 } from 'lucide-react'
 import type { Lesson, Progress } from '@/lib/types'
 import './strates-study.css'
 
 type Save = { progress: Progress; update: (patch: Progress) => void }
-type Data = Save & { lesson: Lesson; edit: (v: number[]) => void }
-type Activity = Data & { advance: () => void }
-type Props = Activity & { tab: 'course' | 'measure' | 'practice'; next: () => void; pauseScene: () => void }
+type Data = Save & { lesson: Lesson }
+
 type Control = Lesson['lab']['controls'][number]
 
 function fmt(n: number, short = false) {
@@ -48,7 +45,7 @@ function parseNumber(s: string) {
   return /^[+-]?(?:\d+\.?\d*|\.\d+)(?:e[+-]?\d+)?$/i.test(v) ? Number(v) : NaN
 }
 
-function Text({ value }: { value: string }) {
+export function Text({ value }: { value: string }) {
   if (value.startsWith('```'))
     return (
       <pre>
@@ -65,7 +62,7 @@ function Text({ value }: { value: string }) {
   )
 }
 
-function Fold({ label, icon, children }: { label: string; icon?: ReactNode; children: ReactNode }) {
+export function Fold({ label, icon, children }: { label: string; icon?: ReactNode; children: ReactNode }) {
   return (
     <details className="study-fold">
       <summary>
@@ -98,81 +95,45 @@ function Note({
   )
 }
 
-function Reading({ lesson: l, progress, update, advance }: Activity) {
-  const addr = 'read' + l.id
-  const steps = [...l.sections, l.example]
-  const index = Number.isInteger(progress[addr]) && steps[progress[addr]] ? (progress[addr] as number) : 0
-  const [title, ...body] = steps[index]
-  const last = index === steps.length - 1
-  const heading = useRef<HTMLHeadingElement>(null)
-  function select(i: number) {
-    update({ [addr]: i })
-    requestAnimationFrame(() => {
-      heading.current?.focus({ preventScroll: true })
-      heading.current?.scrollIntoView({ block: 'nearest' })
-    })
-  }
+export function Reading({ lesson: l, index }: { lesson: Lesson; index: number }) {
+  const example = index === l.sections.length
+  const [title, ...body] = example ? l.example : l.sections[index]
   return (
     <>
-      <p className="study-prompt">
-        <Text value={l.lead} />
-      </p>
-      <Prediction lesson={l} />
-      <nav className="study-track" aria-label={tr('Lesson sections', 'Parties de la leçon')}>
-        {steps.map(([name], i) => (
-          <button
-            key={i}
-            type="button"
-            aria-label={name}
-            title={name}
-            aria-current={i === index ? 'step' : undefined}
-            onClick={() => select(i)}
-          >
-            {i === steps.length - 1 ? tr('Example', 'Exemple') : String(i + 1).padStart(2, '0')}
-          </button>
-        ))}
-      </nav>
-      <h3 ref={heading} tabIndex={-1}>
-        {title}
-      </h3>
+      <h2>{title}</h2>
       {body.map((p, i) => (
-        <div className="study-para" key={i}>
+        <div key={i} className="study-para">
           <Text value={p} />
         </div>
       ))}
-      {last && (
+      {example && (
         <aside className="study-warning">
           <strong>
-            <Lightbulb size={17} aria-hidden /> {tr('Common mistake', 'Le piège à éviter')}
+            <Lightbulb size={17} aria-hidden />
+            {tr('Common mistake', 'Le piège à éviter')}
           </strong>
-          <Text value={l.trap} />
+          <Text
+            value={
+              l.id === '1-1'
+                ? tr(
+                    'A letter can take more than one byte. Change the accent and compare the number of boxes with the number of letters.',
+                    'Une lettre peut occuper plusieurs octets. Change l’accent et compare le nombre de cases au nombre de lettres.',
+                  )
+                : l.trap
+            }
+          />
         </aside>
       )}
-      <div className="study-actions">
-        {index > 0 && (
-          <button className="study-quiet" onClick={() => select(index - 1)}>
-            {tr('Back', 'Retour')}
-          </button>
-        )}
-        {last ? (
-          <button className="study-main" onClick={advance}>
-            {tr('Go to Measure', 'Passer aux mesures')}
-          </button>
-        ) : (
-          <button className="study-main" onClick={() => select(index + 1)}>
-            {index === steps.length - 2 ? tr('See example', 'Voir l’exemple') : tr('Continue', 'Continuer')}
-          </button>
-        )}
-      </div>
-      <Fold label={tr('My notes', 'Mes notes')} icon={<NotebookPen size={17} />}>
-        <Note
-          label={tr('Key takeaway', 'À retenir')}
-          name={'note' + l.id}
-          placeholder={tr('In my own words…', 'Avec mes mots…')}
-          progress={progress}
-          update={update}
-        />
-      </Fold>
+    </>
+  )
+}
+
+export function References({ lesson: l }: { lesson: Lesson }) {
+  return (
+    <div className="study-body">
+      <p className="study-prompt">
+        <Text value={l.lead} />
+      </p>
       <Fold label={tr('Lesson terms', 'Mots de la leçon')} icon={<BookOpen size={17} />}>
         <dl>
           {l.terms.map(([word, definition]) => (
@@ -193,10 +154,22 @@ function Reading({ lesson: l, progress, update, advance }: Activity) {
           </a>
         ))}
       </Fold>
-    </>
+
+      <Fold label={tr('Read the entire lesson', 'Lire la leçon en entier')}>
+        {l.id === '1-1' && (
+          <p>
+            <Text value={l.trap} />
+          </p>
+        )}
+        {l.sections.map((_, i) => (
+          <Reading key={i} lesson={l} index={i} />
+        ))}
+        <Reading lesson={l} index={l.sections.length} />
+      </Fold>
+      <Prediction lesson={l} />
+    </div>
   )
 }
-
 function snap(control: Control, n: number) {
   const [, , min, max, step, initial] = control
   return Number.isFinite(n) && n >= min && n <= max
@@ -414,7 +387,7 @@ function Sample({ p }: { p: number }) {
   )
 }
 
-function Matrix({
+export function Matrix({
   sample = [2, 1, 0, 3, 3, 1, 2, -1, 0],
   edit,
 }: {
@@ -495,7 +468,8 @@ function Matrix({
   )
 }
 
-function Measures({ lesson: { lab, id }, progress, update, edit, advance }: Activity) {
+export function Measures({ lesson: l, progress, update }: Data) {
+  const { lab, id } = l
   const config = (prefix: string) => lab.controls.map((c, i) => snap(c, progress[prefix + id + '-' + i]))
   const values = config('v')
   const results = lab.calc(...values)
@@ -503,8 +477,7 @@ function Measures({ lesson: { lab, id }, progress, update, edit, advance }: Acti
   const old = config('refVal')
   const previous = lab.calc(...old)
   function change(j: number, n: number) {
-    if (id === '1-1') edit([n])
-    else update({ ['v' + id + '-' + j]: n })
+    update({ ['v' + id + '-' + j]: n })
   }
   function saveTrial(pin: boolean) {
     const patch: Progress = pin ? { ['ref' + id]: true } : {}
@@ -512,118 +485,118 @@ function Measures({ lesson: { lab, id }, progress, update, edit, advance }: Acti
       patch[(pin ? 'refVal' : 'v') + id + '-' + j] = pin ? values[j] : c[5]
     })
     update(patch)
-    if (!pin && id === '1-1') edit([lab.controls[0][5]])
   }
   return (
     <>
-      {id === '2-3' && <Matrix sample={progress.matrix} edit={edit} />}
-      <h3>{lab.title}</h3>
-      <p>
-        <Text value={lab.task} />
-      </p>
-      <Fold label={tr('My prediction', 'Ma prédiction')} icon={<NotebookPen size={17} />}>
-        <Note
-          label={tr('Before testing', 'Avant de tester')}
-          name={'prediction' + id}
-          placeholder={tr('I predict that… because…', 'Je prévois que… parce que…')}
-          progress={progress}
-          update={update}
-        />
-      </Fold>
-      <div className="study-spread">
-        <strong>{tr('Settings', 'Réglages')}</strong>
-        <button className="study-link" onClick={() => saveTrial(false)}>
-          <RotateCcw size={14} /> {tr('Reset', 'Réinitialiser')}
-        </button>
-      </div>
-      {id === '1-1' && (
-        <div className="study-bits">
-          {[128, 64, 32, 16, 8, 4, 2, 1].map((b) => (
-            <button
-              key={b}
-              aria-pressed={!!(values[0] & b)}
-              aria-label={tr('Bit value ', 'Bit de valeur ') + b}
-              onClick={() => change(0, values[0] ^ b)}
-            >
-              <small>{b}</small>
-              {values[0] & b ? 1 : 0}
-            </button>
-          ))}
-        </div>
-      )}
-      {lab.controls.map((c, i) => (
-        <Knob key={i} control={c} value={values[i]} change={(v) => change(i, v)} />
-      ))}
-      {id === '1-4' && <Sample key={String(results[0])} p={results[0]} />}
-      <div className="study-readings" aria-live="polite">
-        {lab.metrics.map(([name, unit], i) => {
-          const diff = results[i] - previous[i]
-          return (
-            <div key={name}>
-              <span>{name}</span>
-              <strong>
-                {fmt(results[i])} <small>{unit}</small>
-              </strong>
-              {pinned && (
-                <small>
-                  {tr('Difference', 'Écart')} {diff > 0 ? '+' : ''}
-                  {fmt(diff)} {unit === '%' ? tr('points', 'points') : unit}
-                </small>
-              )}
+      <div className="journeyScene journeyGraph study-body">
+        <div>
+          <div className="study-readings" aria-live="polite">
+            {lab.metrics.map(([name, unit], i) => {
+              const diff = results[i] - previous[i]
+              return (
+                <div key={name}>
+                  <span>{name}</span>
+                  <strong>
+                    {fmt(results[i])} <small>{unit}</small>
+                  </strong>
+                  {pinned && (
+                    <small>
+                      {tr('Difference', 'Écart')} {diff > 0 ? '+' : ''}
+                      {fmt(diff)} {unit === '%' ? tr('points', 'points') : unit}
+                    </small>
+                  )}
+                </div>
+              )
+            })}
+          </div>
+          <Plot lab={lab} values={values} change={change} />
+          <p>
+            <Text value={lab.explain(...values)} />
+          </p>
+          {pinned && (
+            <div className="study-reference">
+              <strong>{tr('Baseline', 'Essai témoin')}</strong>
+              <p>{lab.controls.map(([n, u], j) => n + ' ' + fmt(old[j]) + (u ? ' ' + u : '')).join(' · ')}</p>
+              {lab.metrics.map(([n, u], j) => (
+                <div key={j}>
+                  <span>{n}</span>
+                  <b>
+                    {fmt(previous[j])} {u}
+                  </b>
+                </div>
+              ))}
             </div>
-          )
-        })}
-      </div>
-      <Plot lab={lab} values={values} change={change} />
-      <p>
-        <Text value={lab.explain(...values)} />
-      </p>
-      {pinned && (
-        <div className="study-reference">
-          <strong>{tr('Baseline', 'Essai témoin')}</strong>
-          <p>{lab.controls.map(([n, u], j) => n + ' ' + fmt(old[j]) + (u ? ' ' + u : '')).join(' · ')}</p>
-          {lab.metrics.map(([n, u], j) => (
-            <div key={j}>
-              <span>{n}</span>
-              <b>
-                {fmt(previous[j])} {u}
-              </b>
-            </div>
-          ))}
+          )}
         </div>
-      )}
-      <div className="study-actions">
-        <button className="study-quiet" onClick={() => saveTrial(true)}>
-          <Pin size={15} />
-          {pinned ? tr('Replace baseline', 'Remplacer le témoin') : tr('Keep this run', 'Garder cet essai')}
-        </button>
-        {pinned && (
-          <button className="study-link" onClick={() => update({ ['ref' + id]: false })}>
-            {tr('Remove', 'Retirer')}
+      </div>
+      <div className="journeyCopy study-body">
+        <h2>{lab.title}</h2>
+        <p>
+          <Text value={lab.task} />
+        </p>
+        <div className="study-spread">
+          <strong>{tr('Settings', 'Réglages')}</strong>
+          <button className="study-link" onClick={() => saveTrial(false)}>
+            <RotateCcw size={14} /> {tr('Reset', 'Réinitialiser')}
           </button>
+        </div>
+        {id === '1-1' && (
+          <div className="study-bits">
+            {[128, 64, 32, 16, 8, 4, 2, 1].map((b) => (
+              <button
+                key={b}
+                aria-pressed={!!(values[0] & b)}
+                aria-label={tr('Bit value ', 'Bit de valeur ') + b}
+                onClick={() => change(0, values[0] ^ b)}
+              >
+                <small>{b}</small>
+                {values[0] & b ? 1 : 0}
+              </button>
+            ))}
+          </div>
         )}
-      </div>
+        {lab.controls.map((c, i) => (
+          <Knob key={i} control={c} value={values[i]} change={(v) => change(i, v)} />
+        ))}
+        {id === '1-4' && <Sample key={String(results[0])} p={results[0]} />}
 
-      <Note
-        label={tr('My observations', 'Mes observations')}
-        name={'obs' + id}
-        placeholder={tr('What changed and why…', 'Ce qui a changé et pourquoi…')}
-        progress={progress}
-        update={update}
-      />
-      <Fold label={tr('Compare with solution', 'Comparer avec le corrigé')} icon={<CircleCheck size={17} />}>
-        <Text value={lab.answer} />
-      </Fold>
-      <div className="study-actions">
-        <button className="study-main" onClick={advance}>
-          {tr('Go to Practice', 'Passer aux exercices')}
-        </button>
+        <div className="study-actions">
+          <button className="study-quiet" onClick={() => saveTrial(true)}>
+            <Pin size={15} />
+            {pinned ? tr('Replace baseline', 'Remplacer le témoin') : tr('Keep this run', 'Garder cet essai')}
+          </button>
+          {pinned && (
+            <button className="study-link" onClick={() => update({ ['ref' + id]: false })}>
+              {tr('Remove', 'Retirer')}
+            </button>
+          )}
+        </div>
+
+        <Fold label={tr('Experiment notes', 'Notes d’expérience')} icon={<NotebookPen size={17} />}>
+          <Note
+            label={tr('Before testing', 'Avant de tester')}
+            name={'prediction' + id}
+            placeholder={tr('I predict that… because…', 'Je prévois que… parce que…')}
+            progress={progress}
+            update={update}
+          />
+
+          <Note
+            label={tr('My observations', 'Mes observations')}
+            name={'obs' + id}
+            placeholder={tr('What changed and why…', 'Ce qui a changé et pourquoi…')}
+            progress={progress}
+            update={update}
+          />
+        </Fold>
+        <Fold label={tr('Compare with solution', 'Comparer avec le corrigé')} icon={<CircleCheck size={17} />}>
+          <Text value={lab.answer} />
+        </Fold>
       </div>
     </>
   )
 }
-
-function Question({ lesson, i, progress, update }: Data & { i: number }) {
+export function Question({ lesson, i, progress, update }: Data & { i: number }) {
   const [prompt, expected, unit, hint, correction] = lesson.quiz[i]
   const ans = 'ans' + lesson.id + i,
     ok = 'ok' + lesson.id + i
@@ -650,19 +623,16 @@ function Question({ lesson, i, progress, update }: Data & { i: number }) {
   }
   return (
     <form
+      id="answer"
       className="study-task"
       onSubmit={(e) => {
         e.preventDefault()
         check()
       }}
     >
-      <strong className="study-eyebrow">
-        {tr('Problem', 'Problème')} {i + 1}
-        {pass && <Check size={16} />}
-      </strong>
-      <p>
+      <h2 className="journeyProblem">
         <Text value={prompt} />
-      </p>
+      </h2>
       <div className="study-entry">
         <label>
           <input
@@ -678,14 +648,18 @@ function Question({ lesson, i, progress, update }: Data & { i: number }) {
           />
           {unit && <span>{unit}</span>}
         </label>
-        <button type="submit" className="study-main">
-          {tr('Check', 'Vérifier')}
-        </button>
       </div>
+      {!pass && (
+        <p className="study-small">
+          {Number.isInteger(expected)
+            ? tr('Enter a whole number.', 'Entre un nombre entier.')
+            : tr('Answers within 1% are accepted.', 'Une différence de 1 % est acceptée.')}
+        </p>
+      )}
       <div aria-live="polite">
         {pass ? (
           <p className="study-success">
-            <strong>{tr('Correct.', 'Juste.')} </strong>
+            <Check size={18} /> <strong>{tr('Correct.', 'Juste.')} </strong>
             <Text value={correction} />
           </p>
         ) : (
@@ -715,138 +689,36 @@ function Question({ lesson, i, progress, update }: Data & { i: number }) {
   )
 }
 
-function Practice({
-  lesson: l,
-  progress,
-  update,
-  next,
-  edit,
-  pauseScene,
-}: Data & Pick<Props, 'next' | 'pauseScene'>) {
-  const recall = useRef<HTMLDialogElement>(null)
-  const question = (
-    <>
-      <p>
-        <Text value={l.recall[0]} />
-      </p>
-      <Note
-        label={tr('My explanation', 'Mon explication')}
-        name={'recall' + l.id}
-        progress={progress}
-        update={update}
-        placeholder={tr('Answer here or aloud, then compare.', 'Réponds ici ou à voix haute, puis compare.')}
-      />
-      <Fold label={tr('Compare answers', 'Comparer avec la réponse')}>
-        <Text value={l.recall[1]} />
-      </Fold>
-    </>
-  )
-  function recallAlone() {
-    const dialog = recall.current
-    if (!dialog) return
-    pauseScene()
-    dialog.querySelector('details')?.removeAttribute('open')
-    dialog.showModal()
-    dialog.scrollTop = 0
-  }
-  const correct = l.quiz.filter((_, j) => progress['ok' + l.id + j]).length
-  const ready = correct === l.quiz.length
-  const done = ready && progress['done' + l.id]
-  function finish() {
-    const due = new Date()
-    due.setDate(due.getDate() + 1)
-    due.setHours(0, 0, 0, 0)
-    update({ ['done' + l.id]: true, ['due' + l.id]: due.getTime(), ['level' + l.id]: 0 })
-  }
+export function Working({ lesson: l, progress, update }: Data) {
   return (
-    <>
-      <div className="study-spread">
-        <h3>{tr('Your turn to calculate', 'À toi de calculer')}</h3>
-        <strong>
-          {correct} / {l.quiz.length}
-        </strong>
-      </div>
-      <button className="study-quiet recallButton" onClick={recallAlone}>
-        <EyeOff size={16} />
-        {tr('Recall without hints', 'Expliquer sans aide')}
-      </button>
-      <dialog ref={recall} className="recallDialog" aria-label={tr('Recall without hints', 'Expliquer sans aide')}>
-        <div className="modalTop row between">
-          <h2>{tr('Explain from memory', 'Explique de mémoire')}</h2>
-          <button onClick={() => recall.current?.close()} aria-label={tr('Close', 'Fermer')}>
-            <X size={20} />
-          </button>
-        </div>
-        <div className="modalContent">
-          {question}
-          <button className="study-main" onClick={() => recall.current?.close()}>
-            {tr('Back to practice', 'Retour aux exercices')}
-          </button>
-        </div>
-      </dialog>
-      <p className="study-small">
-        {tr(
-          'Use exact integers. Other results allow a 1% difference.',
-          'Donne les entiers exacts. Pour les autres résultats, 1 % d’écart est accepté.',
-        )}
-      </p>
-      {l.quiz.map((_, i) => (
-        <Question edit={edit} key={i} lesson={l} i={i} progress={progress} update={update} />
-      ))}
+    <Fold label={tr('My calculations', 'Mes calculs')} icon={<NotebookPen size={17} />}>
       <Note
-        label={tr('My calculations', 'Mes calculs')}
+        label={tr('Scratchpad', 'Brouillon')}
         name={'work' + l.id}
         progress={progress}
         update={update}
-        placeholder={tr('My assumptions, units and calculation…', 'Mes hypothèses, mes unités et mon calcul…')}
+        placeholder={tr('Work it out here…', 'Pose tes calculs ici…')}
       />
-      <h3>{tr('Explain from memory', 'Explique de mémoire')}</h3>
-      {question}
-      {!ready ? (
-        <p className="study-small">
-          {tr('Solve every problem to complete this lesson.', 'Réussis tous les calculs pour valider la leçon.')}
-        </p>
-      ) : done ? (
-        <p className="study-success" role="status">
-          <CircleCheck size={18} />{' '}
-          {tr(
-            'Lesson complete. Find the question in Review.',
-            'Leçon validée. Retrouve la question dans Révisions.',
-          )}
-        </p>
-      ) : (
-        <p>
-          {tr(
-            'If you can explain this unaided, mark the lesson complete and review it tomorrow.',
-            'Si tu sais l’expliquer sans aide, valide la leçon pour la revoir demain.',
-          )}
-        </p>
-      )}
-      <div className="study-actions">
-        {ready && !done && (
-          <button className="study-main" onClick={finish}>
-            {tr('I can explain it', 'Je sais l’expliquer')}
-          </button>
-        )}
-        <button className={done ? 'study-main' : 'study-quiet'} onClick={next}>
-          {tr('Continue course', 'Suite du parcours')}
-        </button>
-      </div>
-    </>
+    </Fold>
   )
 }
 
-export function Study({ tab, lesson, progress, update, next, edit, advance, pauseScene }: Props) {
-  const data = { lesson, progress, update, edit, advance }
+export function Recall({ lesson: l, progress, update }: Data) {
   return (
-    <section key={lesson.id + tab} className="study-body">
-      {tab === 'course' ? (
-        <Reading {...data} />
-      ) : tab === 'measure' ? (
-        <Measures {...data} />
-      ) : (
-        <Practice {...data} next={next} pauseScene={pauseScene} />
-      )}
-    </section>
+    <>
+      <h2>
+        <Text value={l.recall[0]} />
+      </h2>
+      <Note
+        label={tr('Explain it from memory', 'Explique de mémoire')}
+        name={'recall' + l.id}
+        progress={progress}
+        update={update}
+        placeholder={tr('Use your own words, here or out loud.', 'Réponds avec tes mots, ici ou à voix haute.')}
+      />
+      <Fold label={tr('Compare with the answer', 'Comparer avec la réponse')}>
+        <Text value={l.recall[1]} />
+      </Fold>
+    </>
   )
 }

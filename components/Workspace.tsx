@@ -1,30 +1,32 @@
 'use client'
-import { poster, tr } from '@/lib/locale'
-
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import {
-  Box,
-  Check,
   BookOpen,
-  SlidersHorizontal,
-  PencilLine,
-  Dices,
-  ChevronDown,
-  ChevronLeft,
-  ChevronRight,
+  Check,
+  CircleHelp,
   Clapperboard,
+  Dices,
   Images,
   List,
-  CircleHelp,
+  Map,
+  NotebookPen,
+  Search,
   StickyNote,
-  PanelLeftClose,
-  PanelLeftOpen,
+  X,
+  Layers,
+  AudioWaveform,
+  ChevronDown,
+  CalendarClock,
 } from 'lucide-react'
+import { tr, switchLanguage, english } from '@/lib/locale'
+import { done, modules, nameOf, order } from '@/lib/curriculum'
+import { itinerary, positionPatch, resume, stepKey, type Step } from '@/lib/journey'
+import { introductions } from '@/lib/introductions'
+import type { Lesson, Progress, SceneState } from '@/lib/types'
+import { FirstBits, firstResume, firstSteps } from './FirstBits'
 import { Assembly, Experiment, Scene, type Commands } from './Studio'
-import { Study } from './Study'
-import { FirstBits } from './FirstBits'
-import { done, lessons, modules, nameOf, startingPoints } from '@/lib/curriculum'
-import type { Lesson, Progress, SceneState, Tab } from '@/lib/types'
+import { Matrix, Measures, Question, Reading, Recall, References, Working } from './Study'
+import './journey.css'
 
 type Props = {
   lesson: Lesson
@@ -33,301 +35,571 @@ type Props = {
   open: (k: string) => void
   go: (route: string) => void
 }
-const tabs = [
-  { k: 'studio', label: tr('Lab', 'Atelier'), Icon: Box },
-  { k: 'course', label: tr('Learn', 'Cours'), Icon: BookOpen },
-  { k: 'measure', label: tr('Measure', 'Mesures'), Icon: SlidersHorizontal },
-  { k: 'practice', label: tr('Practice', 'Exercices'), Icon: PencilLine },
-] as const
 
-export function Workspace({ lesson: l, progress, update, open, go }: Props) {
-  const [tab, setTab] = useState<Tab>(tabs[progress['p' + l.id]]?.k || 'studio')
-  const [guided, setGuided] = useState(l.id === '1-1' && (tab === 'studio' || tab === 'course'))
-  const [state, setState] = useState<SceneState>()
-  const [expanded, expand] = useState(false)
-  const api = useRef<Commands | null>(null)
-  const scroller = useRef<HTMLDivElement>(null)
-  const deck = useRef<HTMLDivElement>(null)
-  const assembly = l.id === '2-1'
-  const initial = useRef(assembly ? progress.assembled || 0 : 0)
-  const startSample = useRef<number[] | undefined>(
-    l.id === '1-1' && Number.isInteger(progress['v1-1-0'])
-      ? [progress['v1-1-0']]
-      : l.id === '2-3'
-        ? progress.matrix
-        : undefined,
-  )
-  const module = modules[l.i]
-  const widen = tab !== 'studio' && expanded
-  const activitySummary =
-    tab === 'course'
-      ? tr('Section', 'Section') + ' ' + ((progress['read' + l.id] ?? 0) + 1) + ' / ' + (l.sections.length + 1)
-      : tab === 'measure'
-        ? tr('Experiment', 'Expérience')
-        : tr('Problems', 'Calculs') +
-          ' · ' +
-          l.quiz.filter((_, j) => progress['ok' + l.id + j]).length +
-          ' / ' +
-          l.quiz.length
-  function show(k: Tab, fromAction = false) {
-    setTab(k)
-    if (k === 'studio') expand(false)
-    update({ ['p' + l.id]: tabs.findIndex((t) => t.k === k) })
-    requestAnimationFrame(() => {
-      const pane = scroller.current
-      if (!pane) return
-      if (fromAction) pane.focus({ preventScroll: true })
-      const rail = pane.parentElement
-      if (!rail) return
-      if (k === 'studio' && matchMedia('(max-width:810px)').matches)
-        pane.closest('.lab')?.scrollIntoView({ block: 'start' })
-      else if (rail.getBoundingClientRect().top < 0 || pane.getBoundingClientRect().top > innerHeight * 0.5)
-        rail.scrollIntoView({ block: 'start' })
-    })
+const kinds: Record<Step['kind'], string> = {
+  guide: tr('Try it', 'Manipulation'),
+  intro: tr('Your prediction', 'Ta prédiction'),
+  reading: tr('How it works', 'Comprendre'),
+  experiment: tr('Explore in 3D', 'Manipuler en 3D'),
+  example: tr('Worked example', 'Exemple guidé'),
+  measure: tr('Test a change', 'Expérience'),
+  problem: tr('Exercise', 'Exercice'),
+  recall: tr('From memory', 'De mémoire'),
+}
+function stepTitle(l: Lesson, s: Step) {
+  switch (s.kind) {
+    case 'guide':
+      return firstSteps[s.index]
+    case 'intro':
+      return introductions[l.id]?.title || nameOf(l)
+    case 'reading':
+      return l.sections[s.index][0]
+    case 'experiment':
+      return kinds.experiment
+    case 'example':
+      return l.example[0]
+    case 'measure':
+      return l.lab.title
+    case 'problem':
+      return kinds.problem + ' ' + (s.index + 1) + ' · ' + l.quiz[s.index][0].replaceAll('**', '')
+    case 'recall':
+      return tr('Explain in your own words', 'Expliquer avec tes mots')
   }
-  function report(s: SceneState) {
-    setState(s)
-    if (s.sample?.length === 1 && progress['v1-1-0'] !== s.sample[0]) update({ 'v1-1-0': s.sample[0] })
-    if (s.sample?.length === 9 && s.sample.join(',') !== progress.matrix?.join(',')) update({ matrix: s.sample })
-    if (assembly && s.assembled !== initial.current) {
-      initial.current = s.assembled
-      update({ assembled: s.assembled })
+}
+
+function Drawer({ label, close, children }: { label: string; close: () => void; children: ReactNode }) {
+  const ref = useRef<HTMLDialogElement>(null)
+  useEffect(() => {
+    const dialog = ref.current!
+    const before = document.body.style.overflow
+    dialog.showModal()
+    document.body.style.overflow = 'hidden'
+    const selected = dialog.querySelector<HTMLElement>('[aria-current=step]')
+    selected?.focus({ preventScroll: true })
+    selected?.scrollIntoView({ block: 'nearest' })
+    return () => {
+      dialog.close()
+      document.body.style.overflow = before
     }
-  }
-  const following = module.lessons[l.j + 1]
-  const next = () => go(following ? 'cours/' + following.id : 'cas/' + (l.i + 1))
-  const slides = [...startingPoints, ...lessons.filter((v) => !startingPoints.includes(v))].filter(
-    (v) => v.id !== l.id && v !== following,
-  )
-  const scroll = (sign: number) =>
-    deck.current?.scrollBy({
-      left: sign * deck.current.clientWidth * 0.8,
-      behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth',
-    })
-  const toggleView = () => {
-    if (!widen) api.current?.pause()
-    expand(!widen)
-    requestAnimationFrame(() => scroller.current?.closest('.lab')?.scrollIntoView({ block: 'start' }))
-  }
-  if (guided) {
-    return (
-      <FirstBits
-        onOpen={(activity) => {
-          // Returning from the guide remounts the board with the learner's latest byte.
-          if (Number.isInteger(progress['v1-1-0'])) startSample.current = [progress['v1-1-0']]
-          setGuided(false)
-          expand(false)
-          show(activity)
-          window.scrollTo(0, 0)
-        }}
-      />
-    )
-  }
+  }, [])
   return (
-    <section className={widen ? 'workspace readingWidth' : 'workspace'}>
-      <div className="workspaceHeader">
-        <div>
-          <button className="crumb" onClick={() => open('lessons')}>
-            {module.title}
-            <span>/</span>
-            {tr('Lesson', 'Leçon')} {l.j + 1} {tr('of', 'sur')} {module.lessons.length}
-            <ChevronDown size={15} />
-          </button>
-          <h1>{nameOf(l)}</h1>
-        </div>
-        <div className="tools row">
-          {['2-3', '4-5'].includes(l.id) && (
-            <button
-              className="secondary"
-              title={tr('4D tensor', 'Tenseur 4D')}
-              aria-label={tr('4D tensor', 'Tenseur 4D')}
-              onClick={() => go('tenseur')}
-            >
-              <Box />
-              {tr('4D tensor', 'Tenseur 4D')}
-            </button>
-          )}
-          <button
-            className="ghost"
-            title={tr('How to use', 'Mode d’emploi')}
-            aria-label={tr('How to use', 'Mode d’emploi')}
-            onClick={() => open('guide')}
-          >
-            <CircleHelp />
-            {tr('How to use', 'Mode d’emploi')}
-          </button>
-          <button
-            className="secondary"
-            title={tr('Photos', 'Photos')}
-            aria-label={tr('Photos', 'Photos')}
-            onClick={() => open('photos')}
-          >
-            <Images />
-            {tr('Photos', 'Photos')}
-          </button>
-          <button
-            className="secondary"
-            title={tr('Video tour', 'Visite vidéo')}
-            aria-label={tr('Video tour', 'Visite vidéo')}
-            onClick={() => open('video')}
-          >
-            <Clapperboard />
-            {tr('Video tour', 'Visite vidéo')}
-          </button>
-        </div>
-      </div>
-      {l.id === '1-1' && (
-        <button
-          className="fbReturn"
-          onClick={() => {
-            api.current?.pause()
-            setGuided(true)
-            window.scrollTo(0, 0)
-          }}
-        >
-          <BookOpen size={18} />
-          {tr('Guided lesson · Count with lights', 'Leçon guidée · Compter avec des lampes')}
-        </button>
-      )}
-      <div className="lab">
-        <Scene id={l.id} sample={startSample.current} saved={initial.current} onUpdate={report} actions={api} />
-        <div className="rail">
-          <div className="tabs" role="group" aria-label={tr('Activity', 'Activité')}>
-            {tabs.map(({ k, label, Icon }) => (
-              <button aria-pressed={tab === k} onClick={() => show(k)} key={k}>
-                <Icon size={17} />
-                {label}
-              </button>
-            ))}
-          </div>
-          {tab !== 'studio' && (
-            <div className="readingBar">
-              <span>{activitySummary}</span>
-              <button className="textBtn" onClick={toggleView} aria-pressed={widen}>
-                {widen ? <PanelLeftOpen size={16} /> : <PanelLeftClose size={16} />}
-                {widen ? tr('Show scene', 'Voir la scène') : tr('Focus mode', 'Mode concentration')}
-              </button>
-            </div>
-          )}
-          <div
-            className="pane"
-            ref={scroller}
-            key={tab}
-            tabIndex={-1}
-            role="region"
-            aria-label={tabs.find((t) => t.k === tab)?.label}
-          >
-            {tab === 'studio' ? (
-              state &&
-              (assembly ? <Assembly state={state} actions={api} /> : <Experiment state={state} actions={api} />)
-            ) : (
-              <Study
-                edit={(v) => api.current?.edit(v)}
-                tab={tab}
-                lesson={l}
-                progress={progress}
-                update={update}
-                next={next}
-                advance={() => show(tab === 'course' ? 'measure' : 'practice', true)}
-                pauseScene={() => api.current?.pause()}
-              />
-            )}
-          </div>
-          <div className="railActions">
-            {tab === 'studio' ? (
-              <button className="readLesson" onClick={() => show('course', true)}>
-                <BookOpen />
-                {tr('Read lesson', 'Lire le cours')}
-              </button>
-            ) : (
-              <button onClick={() => open('note')}>
-                <StickyNote />
-                {tr('My note', 'Ma note')}
-              </button>
-            )}
-            <button onClick={() => open('challenge')}>
-              <Dices />
-              {tr('Quick challenge', 'Défi surprise')}
-            </button>
-          </div>
-        </div>
-      </div>
-      <div className="reelHeader row between">
-        <h2>{tr('Explore labs', 'Explorer les laboratoires')}</h2>
-        <div className="row">
-          <button className="all" onClick={() => go('parcours')}>
-            <List size={17} />
-            {tr('View all', 'Tout voir')}
-          </button>
-          <button className="turn" aria-label={tr('Scroll left', 'Défiler à gauche')} onClick={() => scroll(-1)}>
-            <ChevronLeft />
-          </button>
-          <button className="turn" aria-label={tr('Scroll right', 'Défiler à droite')} onClick={() => scroll(1)}>
-            <ChevronRight />
-          </button>
-        </div>
-      </div>
-      <div className="deck" ref={deck}>
-        <button className="slide nextSlide" onClick={next}>
-          <span className="thumb">
-            <img src={poster(following?.id ?? module.lessons[0].id)} alt="" />
-            <span>{following ? tr('Next lesson', 'Leçon suivante') : tr('Case study', 'Cas pratique')}</span>
-          </span>
-          <strong>{following ? nameOf(following) : module.caseTitle}</strong>
-        </button>
-        {[...slides.slice(0, 1), null, ...slides.slice(1)].map((v) =>
-          !v ? (
-            <button className="slide" key="tenseur" onClick={() => go('tenseur')}>
-              <span className="thumb">
-                <img src={poster('tensor4')} alt="" />
-              </span>
-              <strong>{tr('Slice a 4D tensor', 'Découper un tenseur 4D')}</strong>
-            </button>
-          ) : (
-            <button className="slide" key={v.id} onClick={() => go('cours/' + v.id)}>
-              <span className="thumb">
-                <img loading="lazy" src={poster(v.id)} alt="" />
-                {done(v, progress) && <Check size={20} />}
-              </span>
-              <strong>{nameOf(v)}</strong>
-            </button>
-          ),
-        )}
-      </div>
-      {l.i === 10 && (
-        <div className="firstVisit">
-          <div>
-            <h3>{tr('Put the loss to work', 'Observe la perte pendant l’entraînement')}</h3>
-            <p>
-              {tr(
-                'Update real weights in your browser and test unseen examples.',
-                'Modifie de vrais poids dans ton navigateur et teste des exemples inédits.',
-              )}
-            </p>
-          </div>
-          <button className="btn" onClick={() => go('trainer')}>
-            {tr('Train a model', 'Entraîner un modèle')}
-          </button>
-        </div>
-      )}
-      <div className="firstVisit">
-        <div>
-          <h3>{tr('New to computing?', 'Tu pars de zéro ?')}</h3>
-          <p>
-            {tr(
-              'Start with switches. Then trace a program through a CPU.',
-              'Commence avec les interrupteurs, puis suis un programme dans le processeur.',
-            )}
-          </p>
-        </div>
-        <button className="btn" onClick={() => go('cours/1-1')}>
-          {tr('Start here', 'Découvrir les bases')}
+    <dialog
+      className="journeyDrawer"
+      aria-label={label}
+      ref={ref}
+      onCancel={close}
+      onClick={(e) => {
+        if (e.target === ref.current) close()
+      }}
+    >
+      <div className="modalTop row between">
+        <h2>{label}</h2>
+        <button aria-label={tr('Close', 'Fermer')} onClick={close}>
+          <X />
         </button>
       </div>
-    </section>
+      <div className="drawerContent">{children}</div>
+    </dialog>
   )
 }
 
+function Tools({ lesson: l, open, go }: Pick<Props, 'lesson' | 'open' | 'go'>) {
+  return (
+    <>
+      <div className="lessonTools">
+        <button onClick={() => open('note')}>
+          <StickyNote />
+          {tr('My note', 'Ma note')}
+        </button>
+        <button onClick={() => open('lexique')}>
+          <BookOpen />
+          {tr('Glossary', 'Lexique')}
+        </button>
+        <button onClick={() => open('search')}>
+          <Search />
+          {tr('Search', 'Rechercher')}
+        </button>
+        <button onClick={() => open('photos')}>
+          <Images />
+          {tr('Hardware photos', 'Photos du matériel')}
+        </button>
+        <button onClick={() => open('video')}>
+          <Clapperboard />
+          {tr('Video tour', 'Visite vidéo')}
+        </button>
+        <button onClick={() => open('challenge')}>
+          <Dices />
+          {tr('Extra challenge', 'Défi surprise')}
+        </button>
+        {(l.id === '2-3' || l.id === '4-5') && (
+          <button onClick={() => go('tenseur')}>
+            <Layers />
+            {tr('4D tensor', 'Tenseur 4D')}
+          </button>
+        )}
+        {l.i === 10 && (
+          <button onClick={() => go('trainer')}>
+            <AudioWaveform />
+            {tr('Train a model', 'Entraîner un modèle')}
+          </button>
+        )}
+      </div>
+      <References lesson={l} />
+      <div className="lessonTools">
+        <button onClick={() => go('revisions')}>
+          <CalendarClock />
+          {tr('Review', 'Révisions')}
+        </button>
+        <button onClick={() => go('carnet')}>
+          <NotebookPen />
+          {tr('Notebook', 'Carnet')}
+        </button>
+        <button onClick={() => open('guide')}>
+          <CircleHelp />
+          {tr('How to study', 'Mode d’emploi')}
+        </button>
+      </div>
+    </>
+  )
+}
+
+function Prediction({ lesson, choice, choose }: { lesson: Lesson; choice?: number; choose: (n: number) => void }) {
+  const prompt = introductions[lesson.id]
+  if (!prompt) return <h2>{lesson.lead}</h2>
+  const { title, story, question, choices, answer, reason } = prompt
+  return (
+    <div className="introTask">
+      <h2>{title}</h2>
+      <p>{story}</p>
+      <strong>{question}</strong>
+      <div className="introChoices">
+        {choices.map((c, i) => (
+          <button
+            key={i}
+            aria-pressed={choice === i}
+            data-right={choice === i && choice === answer}
+            onClick={() => choose(i)}
+          >
+            <span>{choice === i && choice === answer ? <Check size={18} /> : i === 0 ? 'A' : 'B'}</span>
+            {c}
+          </button>
+        ))}
+      </div>
+      <div role="status">
+        {choice !== undefined && (
+          <p className="introResult" data-right={choice === answer}>
+            <strong>
+              {choice === answer ? tr('Exactly. ', 'Exact. ') : tr('Look closer. ', 'Regarde de plus près. ')}
+            </strong>
+            {reason}
+          </p>
+        )}
+      </div>
+    </div>
+  )
+}
+
+// The same exercise surface changes from counting combinations to interpreting a weighted byte.
+function LightExercise({ index }: { index: number }) {
+  const [width, setWidth] = useState(2)
+  const [weights, showWeights] = useState(false)
+  const capacity = 2 ** width
+  if (index === 0)
+    return (
+      <div className="journeyScene codeStudio">
+        <div>
+          <span>{tr('Available codes', 'Codes disponibles')}</span>
+          <div className="codeGrid" aria-live="polite">
+            {Array.from({ length: capacity }, (_, i) => (
+              <span key={i} data-extra={i >= 17}>
+                <b>{i.toString(2).padStart(width, '0')}</b>
+              </span>
+            ))}
+          </div>
+          <p>
+            {tr(
+              'One code per lighting scene. Count the all-zero code too.',
+              'Un code par ambiance. Compte aussi le code qui ne contient que des zéros.',
+            )}
+          </p>
+          <div
+            className="codeChoices"
+            role="group"
+            aria-label={tr('Try a code length', 'Tester une longueur de code')}
+          >
+            {[1, 2, 3, 4, 5].map((n) => (
+              <button key={n} onClick={() => setWidth(n)} aria-pressed={n === width}>
+                {n} {n === 1 ? 'bit' : 'bits'}
+              </button>
+            ))}
+          </div>
+          <output>
+            {capacity} {tr('codes for 17 lighting scenes', 'codes pour 17 ambiances')}
+          </output>
+        </div>
+      </div>
+    )
+  return (
+    <div className="journeyScene codeStudio">
+      <div>
+        <span>{tr('Lamp groups', 'Groupes de lampes')}</span>
+        <div className="codeBytes">
+          {Array.from('10110000', (v, i) => (
+            <span key={i} data-lit={v === '1'}>
+              <b>{v}</b>
+              <small>{weights ? 128 >> i : '?'}</small>
+            </span>
+          ))}
+        </div>
+        <p>
+          {tr(
+            'Each 1 turns on a whole group. A 0 leaves that group off.',
+            'Chaque 1 allume un groupe entier. Un 0 laisse ce groupe éteint.',
+          )}
+        </p>
+        <button className="valuesToggle" aria-pressed={weights} onClick={() => showWeights(!weights)}>
+          {weights
+            ? tr('Hide group sizes', 'Masquer les tailles')
+            : tr('Show group sizes', 'Voir la taille des groupes')}
+        </button>
+      </div>
+    </div>
+  )
+}
+
+function Cafe() {
+  const [accent, setAccent] = useState(false)
+  const word = accent ? 'café' : 'cafe'
+  const bytes = new TextEncoder().encode(word)
+  return (
+    <div className="journeyScene codeStudio">
+      <div>
+        <span>{tr('One box per byte', 'Une case par octet')}</span>
+        <div className="cafeBytes">
+          {Array.from(word, (letter, i) => (
+            <div key={i}>
+              <strong>{letter}</strong>
+              {Array.from(new TextEncoder().encode(letter), (n, j) => (
+                <code key={j}>{n.toString(2).padStart(8, '0')}</code>
+              ))}
+            </div>
+          ))}
+        </div>
+        <output>
+          {bytes.length} {tr('bytes', 'octets')} · {bytes.length * 8} bits
+        </output>
+        <button className="valuesToggle" aria-pressed={accent} onClick={() => setAccent(!accent)}>
+          {accent ? tr('Remove accent', 'Retirer l’accent') : tr('Add an accent', 'Ajouter l’accent')}
+        </button>
+      </div>
+    </div>
+  )
+}
+
+export function Workspace({ lesson: l, progress, update, open, go }: Props) {
+  const module = modules[l.i]
+  const steps = itinerary(l, firstSteps.length)
+  const first = l.id === '1-1'
+  const [at, move] = useState(() => resume(l, progress, steps, first ? firstResume() : 0))
+  const [drawer, show] = useState<'plan' | 'tools' | null>(null)
+  const [ready, allow] = useState(false)
+  const [choice, choose] = useState<number>()
+  const [scene, reportScene] = useState<SceneState>()
+  const api = useRef<Commands | null>(null)
+  const stage = useRef<HTMLDivElement>(null)
+  const step = steps[at]
+  const { kind, index } = step
+  const isProblem = kind === 'problem'
+  const isRecall = kind === 'recall'
+  const hasScene =
+    kind === 'intro' || kind === 'reading' || kind === 'experiment' || (!first && kind === 'example')
+  const missing = l.quiz.findIndex((_, i) => !progress['ok' + l.id + i])
+  const passed = done(l, progress)
+  const following = module.lessons[l.j + 1]
+  const info = { lesson: l, progress, update }
+  const lessonPlan = tr('Lesson steps', 'Étapes de la leçon')
+  const tools = tr('Resources', 'Ressources')
+  const oneColumn = isRecall || (!first && isProblem)
+  const check = isProblem && !progress['ok' + l.id + index]
+  const active = stepKey(step)
+  const waiting =
+    (kind === 'guide' && !ready) || (kind === 'intro' && choice === undefined && !!introductions[l.id])
+  const byte = progress['v1-1-0']
+  const data = first
+    ? [Number.isInteger(byte) && byte >= 0 && byte <= 255 ? byte : 19]
+    : l.id === '2-3'
+      ? progress.matrix
+      : undefined
+  function report(s: SceneState) {
+    reportScene(s)
+    if (s.sample?.length === 1 && s.sample[0] !== progress['v1-1-0']) update({ 'v1-1-0': s.sample[0] })
+    if (s.sample?.length === 9 && s.sample.join(',') !== progress.matrix?.join(',')) update({ matrix: s.sample })
+    if (l.id === '2-1' && s.assembled !== (progress.assembled || 0)) update({ assembled: s.assembled })
+  }
+  // Keep the learner's viewpoint and edits when moving through the explanation.
+  const total = hasScene ? scene?.total : undefined
+  useEffect(() => {
+    if (!total || !api.current) return
+    const apiNow = api.current
+    if (kind === 'reading') {
+      const chapter = Math.round((index * (total - 1)) / Math.max(1, l.sections.length - 1))
+      apiNow.cue(chapter)
+    } else if (kind === 'example') apiNow.seek(total)
+    else if (kind === 'experiment' || kind === 'intro') apiNow.seek(0)
+  }, [kind, index, total, l])
+  function jump(n: number) {
+    if (!steps[n]) return
+    show(null)
+    if (n !== at) {
+      api.current?.pause()
+      allow(false)
+      move(n)
+      update(positionPatch(l, steps[n]))
+    }
+    requestAnimationFrame(() => {
+      window.scrollTo({ top: 0, behavior: 'instant' })
+      stage.current?.focus({ preventScroll: true })
+    })
+  }
+  function advance() {
+    if (!isRecall) {
+      jump(at + 1)
+      return
+    }
+    if (missing >= 0) {
+      jump(steps.findIndex((s) => s.kind === 'problem' && s.index === missing))
+      return
+    }
+    if (!passed) {
+      const due = new Date()
+      due.setDate(due.getDate() + 1)
+      due.setHours(0, 0, 0, 0)
+      update({ ['done' + l.id]: true, ['due' + l.id]: due.getTime(), ['level' + l.id]: 0 })
+      return
+    }
+    go(following ? 'cours/' + following.id : 'cas/' + (l.i + 1))
+  }
+  const primary = isRecall
+    ? missing >= 0
+      ? tr('Solve exercise ', 'Résoudre l’exercice ') + (missing + 1)
+      : passed
+        ? following
+          ? tr('Next lesson', 'Leçon suivante')
+          : tr('Start case study', 'Cas pratique')
+        : tr('I can explain it', 'Je sais l’expliquer')
+    : tr('Continue', 'Continuer')
+  const openMenu = (which: 'plan' | 'tools') => {
+    api.current?.pause()
+    show(which)
+  }
+  const indicator = tr('Step ', 'Étape ') + (at + 1) + ' / ' + steps.length
+  return (
+    <section className="journey">
+      <header className="journeyHeader">
+        <button className="courseExit" onClick={() => go('parcours')}>
+          <img src="/favicon.svg" alt="Strates" />
+          <span>{tr('Course', 'Parcours')}</span>
+        </button>
+        <div className="journeyIdentity">
+          <span>
+            {tr('Module ', 'Module ')}
+            {order.indexOf(l.i) + 1} · {module.title}
+          </span>
+          <h1>{nameOf(l)}</h1>
+        </div>
+        <div className="journeyTools">
+          <button
+            className="stepMenu"
+            onClick={() => openMenu('plan')}
+            aria-label={lessonPlan + ' · ' + indicator}
+            aria-haspopup="dialog"
+          >
+            <List size={18} />
+            {indicator}
+            <ChevronDown size={16} />
+          </button>
+          <button
+            className="toolButton"
+            onClick={() => openMenu('tools')}
+            aria-label={tools}
+            aria-haspopup="dialog"
+          >
+            <BookOpen size={18} />
+            <span>{tools}</span>
+          </button>
+          <button
+            className="locale"
+            onClick={switchLanguage}
+            aria-label={tr('Passer en français', 'Switch to English')}
+            lang={english ? 'fr' : 'en'}
+          >
+            {tr('FR', 'EN')}
+          </button>
+        </div>
+      </header>
+      <div className="journeySheet">
+        <div
+          ref={stage}
+          className="journeyStage"
+          tabIndex={-1}
+          aria-label={indicator + ' · ' + stepTitle(l, step)}
+          role="region"
+          data-mode={kind}
+          data-single={oneColumn}
+        >
+          {kind === 'guide' ? (
+            <FirstBits index={index} onReady={allow} />
+          ) : kind === 'measure' ? (
+            <Measures {...info} />
+          ) : (
+            <>
+              {hasScene && (
+                <div className="journeyScene sceneDock">
+                  <Scene id={l.id} actions={api} onUpdate={report} saved={progress.assembled || 0} sample={data} />
+                </div>
+              )}
+              {first && kind === 'example' && <Cafe />}
+              {first && isProblem && <LightExercise index={index} key={'visual-' + active} />}
+              <div
+                key={active}
+                className={'journeyCopy' + (kind === 'intro' || kind === 'experiment' ? '' : ' study-body')}
+              >
+                {kind !== 'experiment' && (
+                  <span className="journeyKicker">
+                    {kinds[kind]}
+                    {isProblem ? ' ' + (index + 1) + ' / ' + l.quiz.length : ''}
+                  </span>
+                )}
+                {kind === 'intro' && <Prediction lesson={l} choice={choice} choose={choose} />}
+                {hasScene && kind !== 'experiment' && scene?.message && (
+                  <p className="callout" role="status">
+                    {scene.message}
+                  </p>
+                )}
+                {kind === 'reading' && <Reading lesson={l} index={index} />}
+                {kind === 'example' && <Reading lesson={l} index={l.sections.length} />}
+                {kind === 'experiment' &&
+                  (scene ? (
+                    l.id === '2-1' ? (
+                      <Assembly state={scene} actions={api} />
+                    ) : (
+                      <>
+                        <Experiment state={scene} actions={api} />
+                        {l.id === '2-3' && (
+                          <div className="study-body matrixEdit">
+                            <Matrix sample={progress.matrix} edit={(v) => api.current?.edit(v)} />
+                          </div>
+                        )}
+                      </>
+                    )
+                  ) : (
+                    <p role="status">{tr('Preparing the model…', 'Préparation du modèle…')}</p>
+                  ))}
+                {isProblem && (
+                  <>
+                    <Question {...info} i={index} />
+                    <Working {...info} />
+                  </>
+                )}
+                {isRecall && (
+                  <>
+                    <Recall {...info} />
+                    <div role="status">
+                      {passed ? (
+                        <p className="study-success">
+                          <Check size={17} />
+                          {tr('Lesson complete. Next up', 'Leçon validée. À suivre')} ·{' '}
+                          {following ? nameOf(following) : module.caseTitle}
+                        </p>
+                      ) : missing >= 0 ? (
+                        <p>
+                          {tr(
+                            'Solve the remaining exercises to complete this lesson.',
+                            'Réussis les exercices restants pour valider la leçon.',
+                          )}
+                        </p>
+                      ) : (
+                        <p className="study-small">
+                          {tr(
+                            'When you can explain it yourself, confirm below to review it tomorrow.',
+                            'Quand tu sais l’expliquer, valide la leçon pour la revoir demain.',
+                          )}
+                        </p>
+                      )}
+                    </div>
+                  </>
+                )}
+              </div>
+            </>
+          )}
+        </div>
+        <footer className="journeyFoot">
+          <div className="stepLine" aria-hidden="true">
+            {steps.map((s, i) => (
+              <i key={stepKey(s)} data-state={i < at ? 'past' : i === at ? 'here' : 'future'} />
+            ))}
+          </div>
+          {at > 0 && (
+            <button className="journeyBack" onClick={() => jump(at - 1)}>
+              {tr('Back', 'Retour')}
+            </button>
+          )}
+          <button
+            className="takeNote"
+            onClick={() => {
+              api.current?.pause()
+              open('note')
+            }}
+            aria-label={tr('My note', 'Ma note')}
+          >
+            <StickyNote size={17} />
+            <span>{tr('My note', 'Ma note')}</span>
+          </button>
+          <button
+            className="journeyNext"
+            disabled={waiting}
+            type={check ? 'submit' : 'button'}
+            form={check ? 'answer' : undefined}
+            onClick={check ? undefined : advance}
+          >
+            {check ? tr('Check', 'Vérifier') : primary}
+          </button>
+        </footer>
+      </div>
+      {drawer && (
+        <Drawer label={drawer === 'plan' ? lessonPlan : tools} close={() => show(null)}>
+          {drawer === 'tools' ? (
+            <Tools
+              lesson={l}
+              open={(k) => {
+                show(null)
+                open(k)
+              }}
+              go={go}
+            />
+          ) : (
+            <>
+              <div className="stepList">
+                {steps.map((s, i) => (
+                  <button key={stepKey(s)} aria-current={i === at ? 'step' : undefined} onClick={() => jump(i)}>
+                    <span>{String(i + 1).padStart(2, '0')}</span>
+                    {stepTitle(l, s)}
+                    {((s.kind === 'problem' && progress['ok' + l.id + s.index]) ||
+                      (s.kind === 'recall' && passed)) && <Check size={18} />}
+                  </button>
+                ))}
+              </div>
+              <button className="textBtn" onClick={() => go('parcours')}>
+                <Map size={17} />
+                {tr('All lessons', 'Toutes les leçons')}
+              </button>
+            </>
+          )}
+        </Drawer>
+      )}
+    </section>
+  )
+}
 export function TensorLab({ go, lesson }: Pick<Props, 'go' | 'lesson'>) {
   const [state, setState] = useState<SceneState>()
   const api = useRef<Commands | null>(null)

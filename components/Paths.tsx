@@ -151,8 +151,8 @@ export function Prediction({ lesson: l }: { lesson: Lesson }) {
             </strong>
             <br />
             {tr(
-              'Test in Measure. If you were wrong, find the first step where your reasoning diverged.',
-              'Teste dans Mesures. En cas d’écart, retrouve la première étape où ton raisonnement a divergé.',
+              'Try one change in the experiment. Compare the result to your prediction.',
+              'Change un réglage dans l’expérience et compare le résultat à ta prédiction.',
             )}
           </p>
         )}
