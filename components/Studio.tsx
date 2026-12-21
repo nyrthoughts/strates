@@ -3,7 +3,6 @@ import { poster, tr } from '@/lib/locale'
 
 import { useEffect, useRef, useState } from 'react'
 import {
-  Box,
   Maximize2,
   Minimize2,
   Pause,
@@ -21,8 +20,9 @@ import {
   Hand,
   LoaderCircle,
 } from 'lucide-react'
-import { mountStudio } from '@/lib/studio/engine'
+import { mountStudio, secondsPerStep } from '@/lib/studio/engine'
 import type { SceneState } from '@/lib/types'
+import './scene.css'
 
 const parts = [
   [tr('Interposer', 'Interposeur'), tr('Connects memory to the die.', 'Relie la mémoire à la puce.')],
@@ -129,19 +129,13 @@ export function Assembly({
   return (
     <div className="assembly">
       <div className="row between">
-        <span className="eyebrow">{n === 3 ? 'Simulation' : tr('Assembly', 'Assemblage')}</span>
+        <h2>{n === 3 ? tr('Your GPU is ready', 'Ton GPU est monté') : tr('Build the GPU', 'Monte le GPU')}</h2>
         <span className="partCount">
           {n} {tr('/ 3 parts', '/ 3 pièces')}
         </span>
       </div>
-      <div className="ticks">
-        {parts.map(([title], i) => (
-          <span key={title} className={i < n ? 'filled' : ''} />
-        ))}
-      </div>
       {n < 3 ? (
         <>
-          <h2>{tr('Your turn', 'À toi de jouer')}</h2>
           <p>
             {tr(
               'Drag parts onto the board or select them to install them in order.',
@@ -184,7 +178,6 @@ export function Assembly({
         </>
       ) : (
         <>
-          <h2>{tr('Your GPU is ready', 'Ton GPU est monté')}</h2>
           <p>
             {tr(
               'How many rounds does it take to double 32 numbers? Choose a lane count and watch the cells.',
@@ -249,17 +242,9 @@ export function Experiment({
 }) {
   return (
     <div className="experiment">
-      <span className="eyebrow">{tr('Experiment', 'Manipulation')}</span>
       <h2>{state.title}</h2>
       <p>{state.description.replaceAll('**', '')}</p>
-      <div className="steps">
-        {state.steps.map((s, i) => (
-          <button className={i === state.step ? 'here' : ''} key={i} onClick={() => actions.current?.seek(i)}>
-            {s}
-          </button>
-        ))}
-      </div>
-      {state.hint && <p>{state.hint}</p>}
+      {state.hint && <p className="scenePrompt">{state.hint}</p>}
       <div className="buttons">
         {state.buttons.map((label, i) => (
           <button onClick={() => actions.current?.invoke(i)} key={i}>
@@ -327,7 +312,7 @@ export function Scene({ id, saved = 0, sample, onUpdate, actions, showControls =
         restart: () => api.reset(),
       }
       if (id === '2-1') placeOrder.slice(0, restored.current).forEach((i) => api.invoke(i))
-      if (startSample.current) api.edit(startSample.current)
+      if (startSample.current) api.edit(startSample.current, true)
       starting = false
       if (pending) push.current?.(pending)
       const esc = (e: KeyboardEvent) => {
@@ -371,15 +356,36 @@ export function Scene({ id, saved = 0, sample, onUpdate, actions, showControls =
     }
   }, [audio, s.description])
   const toggle = () => {
+    setAudio(false)
     s.playing ? engine.current?.pause() : engine.current?.play()
   }
   const ratio = (100 * s.t) / (s.total || 1)
+  const duration = `${Math.floor(s.t * secondsPerStep)} / ${s.total * secondsPerStep} s`
   const ready = !!s.steps.length
+  const playLabel = s.playing
+    ? tr('Pause', 'Pause')
+    : s.t >= s.total
+      ? tr('Replay animation', 'Revoir l’animation')
+      : tr('Play animation', 'Lire l’animation')
+  const byte = id === '1-1' ? s.sample?.[0] : undefined
   return (
     <>
       <div
         ref={panel}
         className={`scene ${large ? 'large' : ''} ${hover ? 'dropping' : ''}`}
+        role={large ? 'dialog' : undefined}
+        aria-modal={large || undefined}
+        aria-label={large ? tr('3D experiment', 'Expérience 3D') : undefined}
+        onKeyDown={(e) => {
+          if (!large || e.key !== 'Tab') return
+          const targets = e.currentTarget.querySelectorAll<HTMLElement>('button:enabled, input, [tabindex="0"]')
+          const first = targets[0]
+          const last = targets[targets.length - 1]
+          if (e.shiftKey ? e.target === first : e.target === last) {
+            e.preventDefault()
+            ;(e.shiftKey ? last : first).focus()
+          }
+        }}
         onDragOver={(e) => {
           if (e.dataTransfer.types.includes('text/strates-piece')) {
             e.preventDefault()
@@ -405,6 +411,26 @@ export function Scene({ id, saved = 0, sample, onUpdate, actions, showControls =
           aria-label={tr('3D scene, drag to rotate', 'Scène 3D, fais glisser pour pivoter')}
           tabIndex={0}
         />
+        {byte !== undefined && (
+          <div
+            className="sceneSwitches"
+            role="group"
+            aria-label={tr('Keyboard switches', 'Interrupteurs au clavier')}
+          >
+            {Array.from({ length: 8 }, (_, i) => {
+              const weight = 128 >> i
+              return (
+                <button
+                  key={weight}
+                  aria-pressed={Boolean(byte & weight)}
+                  onClick={() => engine.current?.edit([byte ^ weight])}
+                >
+                  {weight}
+                </button>
+              )
+            })}
+          </div>
+        )}
         {error && (
           <button
             className="errorBtn"
@@ -417,9 +443,9 @@ export function Scene({ id, saved = 0, sample, onUpdate, actions, showControls =
           </button>
         )}
         <div className="top3">
-          <span>
-            <Box size={18} />
-            {s.webgl ? tr('3D view', 'Vue 3D') : tr('3D projection', 'Projection 3D')}
+          <span title={s.webgl ? tr('3D view', 'Vue 3D') : tr('3D projection', 'Projection 3D')}>
+            {ready ? <Move3d size={18} /> : <LoaderCircle className="loading" />}
+            {tr('Drag to rotate', 'Glisse pour pivoter')}
           </span>
           <div className="toolset">
             <button
@@ -460,25 +486,13 @@ export function Scene({ id, saved = 0, sample, onUpdate, actions, showControls =
               <span>16 × 6</span>
             </div>
           )}
-          <div className="sceneCaption">
-            {voiceError ? (
-              tr('Speech unavailable on this device', 'Lecture vocale indisponible sur cet appareil')
-            ) : !ready ? (
-              <LoaderCircle className="loading" />
-            ) : (
-              <>
-                <Move3d size={16} />
-                <span>{tr('Drag to rotate', 'Glisse pour pivoter')}</span>
-              </>
-            )}
-          </div>
+          {voiceError && (
+            <p role="status">
+              {tr('Speech unavailable on this device', 'Lecture vocale indisponible sur cet appareil')}
+            </p>
+          )}
           <div className="timeline">
-            <button
-              className="play"
-              title={s.playing ? tr('Pause', 'Pause') : tr('Play animation', 'Lire l’animation')}
-              aria-label={s.playing ? tr('Pause', 'Pause') : tr('Play animation', 'Lire l’animation')}
-              onClick={toggle}
-            >
+            <button className="play" title={playLabel} aria-label={playLabel} disabled={!ready} onClick={toggle}>
               {s.playing ? (
                 <Pause size={17} fill="currentColor" />
               ) : s.t >= s.total ? (
@@ -489,34 +503,49 @@ export function Scene({ id, saved = 0, sample, onUpdate, actions, showControls =
             </button>
             <div className="timeBar">
               <div className="timeTitle">
-                <strong>{s.title || tr('Preparing model', 'Préparation du modèle')}</strong>
-                <span>
-                  {s.step + 1} / {s.total}
-                </span>
+                <strong title={s.title}>{s.title || tr('Preparing model', 'Préparation du modèle')}</strong>
+                <span>{duration}</span>
               </div>
               <div className="track">
-                {s.steps.map((t, i) => (
+                {s.steps.map((name, i) => (
                   <i
                     key={i}
+                    title={name}
                     style={{
                       background: `linear-gradient(90deg,#ff8650 ${ratio * s.total - i * 100}%,#475768 ${ratio * s.total - i * 100}%)`,
                     }}
                   />
                 ))}
+                <b className="sceneNeedle" style={{ left: `${ratio}%` }} aria-hidden="true" />
                 <input
                   aria-label={tr('Animation position', 'Position de l’animation')}
+                  aria-valuetext={`${s.title} · ${duration}`}
+                  title={tr(
+                    'Drag to scrub. Use Page Up or Page Down to jump between scenes.',
+                    'Glisse pour explorer. Page haut et Page bas changent de séquence.',
+                  )}
                   type="range"
                   value={s.t}
                   min={0}
                   max={s.total}
                   step={0.005}
-                  onChange={(e) => engine.current?.seek(+e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key !== 'PageUp' && e.key !== 'PageDown') return
+                    e.preventDefault()
+                    setAudio(false)
+                    engine.current?.seek(s.step + (e.key === 'PageUp' ? 1 : -1))
+                  }}
+                  onChange={(e) => {
+                    setAudio(false)
+                    engine.current?.seek(+e.target.value)
+                  }}
                 />
               </div>
             </div>
             <button
               className="speed"
               title={tr('Playback speed', 'Vitesse de lecture')}
+              aria-label={tr('Playback speed', 'Vitesse de lecture') + ' ' + speed + '×'}
               onClick={() => {
                 const rate = speed === 1 ? 0.5 : speed === 0.5 ? 2 : 1
                 setSpeed(rate)

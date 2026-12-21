@@ -1,0 +1,226 @@
+/* A single playback strip sits outside the usable 3D viewport. */
+div.scene {
+  container-type: inline-size;
+  container-name: stage;
+  background: radial-gradient(ellipse at 46% 36%, #22485c 0%, #10283a 52%, #091926 92%);
+}
+div.scene::before {
+  background-image: radial-gradient(#afd6e52d 0.85px, transparent 1px);
+  background-size: 24px 24px;
+  mask-image: linear-gradient(transparent, black 26%, black 65%, transparent);
+}
+div.scene::after {
+  width: 95%;
+  left: 2.5%;
+  top: 56%;
+  height: 28%;
+  background: radial-gradient(ellipse closest-side, #030a16a1, transparent);
+}
+div.scene:not(.large) .world {
+  inset: 47px 0 76px;
+}
+.scene .top3,
+.scene .low3 {
+  left: clamp(8px, 3cqw, 20px);
+  right: clamp(8px, 3cqw, 20px);
+}
+.scene .top3 {
+  top: 10px;
+}
+.scene .top3 > span {
+  color: #c7dfe8;
+  font-size: 0.875rem;
+  font-weight: 540;
+}
+.scene .top3 > span svg {
+  display: inline-block;
+  color: #6fe4ca;
+}
+.scene .toolset {
+  background: #0e233482;
+  border: 1px solid #a3c6d538;
+  border-radius: 12px;
+}
+.scene .toolset button,
+.scene .timeline button {
+  width: 42px;
+  height: 42px;
+}
+.scene :is(.toolset, .timeline) button:focus-visible {
+  outline-color: #a5f7fa;
+  outline-offset: 1px;
+}
+.scene .low3 {
+  bottom: 12px;
+}
+.scene .timeline {
+  gap: 12px;
+  background: #061320b8;
+  border-color: #90b6cb3b;
+  padding: 9px 11px;
+}
+.scene .timeline .play {
+  color: #17222b;
+  background: #ff9c62;
+}
+.scene .timeline .play:hover {
+  background: #ffb37f;
+}
+.scene .timeline .play:disabled {
+  opacity: 0.55;
+}
+.scene .timeBar {
+  padding-top: 5px;
+}
+.scene .timeTitle {
+  font-size: 0.9375rem;
+  line-height: 1.25;
+}
+.scene .timeTitle span {
+  color: #c7dfe8;
+  font-size: 0.8125rem;
+}
+.scene .track {
+  height: 24px;
+  bottom: 0;
+}
+.scene .track i {
+  height: 4px;
+}
+.sceneNeedle {
+  position: absolute;
+  top: 50%;
+  width: 10px;
+  height: 10px;
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+  background: #ffac76;
+  outline: 2px solid #142a3d;
+}
+.scene .track:focus-within {
+  outline: 2px solid #a5f7fa;
+  border-radius: 5px;
+}
+.scene .timeline .listen {
+  margin-left: -8px;
+}
+.scene .low3 > [role='status'] {
+  background: #0d1e2eeb;
+  color: white;
+  margin-bottom: 8px;
+  padding: 8px;
+  border-radius: 8px;
+}
+.sceneSwitches {
+  position: absolute;
+  left: 4%;
+  right: 4%;
+  bottom: 22%;
+  display: grid;
+  grid-template-columns: repeat(8, minmax(0, 1fr));
+  border-radius: 12px;
+  background: #061320f5;
+  padding: 8px;
+  gap: 3px;
+}
+.sceneSwitches:not(:focus-within) {
+  clip-path: inset(50%);
+  pointer-events: none;
+}
+.sceneSwitches button {
+  min-height: 44px;
+  text-align: center;
+  background: #244252;
+  border-radius: 6px;
+}
+.sceneSwitches button[aria-pressed='true'] {
+  background: #ff9e5c;
+  color: #051928;
+}
+.sceneSwitches button:focus-visible {
+  z-index: 1;
+  outline-color: white;
+}
+.journeyCopy :is(.experiment, .assembly) {
+  padding: 0;
+}
+.journeyCopy :is(.experiment, .assembly) h2 {
+  margin: 0 0 0.625rem;
+  font-size: clamp(1.375rem, 2.15vw, 1.875rem);
+  text-wrap: balance;
+}
+.journeyCopy .assembly .partCount {
+  white-space: nowrap;
+}
+.journeyCopy .parts small,
+.journeyCopy .assembly .partCount {
+  font-size: 0.875rem;
+}
+.journeyCopy :is(.experiment, .assembly) .buttons button {
+  min-height: 44px;
+}
+.journeyCopy :is(.experiment, .assembly) .textBtn {
+  margin: 0;
+  min-height: 44px;
+}
+.experiment .scenePrompt {
+  margin-top: 14px;
+  border-left: 3px solid #12a995;
+  padding-left: 12px;
+  font-weight: 620;
+  color: var(--ink);
+}
+@container stage (max-width: 520px) {
+  div.scene:not(.large) .world canvas {
+    touch-action: pan-y;
+  }
+  .scene .top3 {
+    top: 6px;
+  }
+  .scene .toolset button,
+  .scene .timeline button {
+    width: 40px;
+    height: 42px;
+  }
+  .scene .low3 {
+    bottom: 8px;
+  }
+  .scene .timeline {
+    padding: 6px;
+    gap: 8px;
+  }
+  .scene .timeline .play {
+    height: 40px;
+  }
+  .scene .timeTitle {
+    font-size: 0.875rem;
+  }
+  .scene .timeTitle span {
+    display: none;
+  }
+  div.scene:not(.large) .world {
+    inset: 44px 0 64px;
+  }
+  .scene .sceneDimensions {
+    margin-bottom: 2px;
+  }
+}
+@container stage (max-width: 370px) {
+  .scene .top3 > span {
+    max-width: 115px;
+    line-height: 1.12;
+  }
+  .sceneSwitches {
+    left: 1%;
+    right: 1%;
+    font-size: 0.875rem;
+  }
+}
+@container stage (max-width: 310px) {
+  .scene .top3 > span {
+    font-size: 0.8rem;
+  }
+  .scene .top3 > span svg {
+    display: none;
+  }
+}
