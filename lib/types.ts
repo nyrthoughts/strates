@@ -45,7 +45,7 @@ export type SceneState = {
   steps: string[]
   hint: string
   message: string
-  buttons: { label: string; pressed?: boolean }[]
+  buttons: { label: string; pressed?: boolean; disabled?: boolean }[]
   webgl: boolean
   // Lesson 2-1 only: installed parts, lanes in use, finished tasks and rounds.
   assembled?: number

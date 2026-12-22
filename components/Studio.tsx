@@ -247,8 +247,8 @@ export function Experiment({
       <h2>{tr('Your turn', 'À toi de jouer')}</h2>
       <p>{state.hint}</p>
       <div className="buttons">
-        {state.buttons.map(({ label, pressed }, i) => (
-          <button aria-pressed={pressed} onClick={() => actions.current?.invoke(i)} key={i}>
+        {state.buttons.map(({ label, pressed, disabled }, i) => (
+          <button aria-pressed={pressed} disabled={disabled} onClick={() => actions.current?.invoke(i)} key={i}>
             {label}
           </button>
         ))}
@@ -608,8 +608,8 @@ export function Scene({ id, saved = 0, sample, onUpdate, actions, showControls =
             <div className="largeDesc">
               <p>{s.message || s.hint}</p>
               <div className="buttons">
-                {s.buttons.map(({ label, pressed }, i) => (
-                  <button key={i} aria-pressed={pressed} onClick={() => controls.current?.invoke(i)}>
+                {s.buttons.map(({ label, pressed, disabled }, i) => (
+                  <button key={i} aria-pressed={pressed && !disabled} disabled={disabled} onClick={() => controls.current?.invoke(i)}>
                     {label}
                   </button>
                 ))}

@@ -62,7 +62,6 @@ export function BinaryTransform({ done, initialFrame }: { done: () => void; init
           height: 'auto',
           aspectRatio: '1.55',
           maxHeight: 'clamp(300px, 41vh, 470px)',
-          touchAction: 'pan-y',
         }}
         tabIndex={0}
         role="group"

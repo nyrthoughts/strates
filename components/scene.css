@@ -49,6 +49,9 @@ div.scene:not(.large) .world {
   background: #ff9c62;
   color: #17222b;
 }
+.scene.large .largeDesc .buttons button:disabled {
+  opacity: 0.45;
+}
 @keyframes narrationIn {
   from {
     opacity: 0;

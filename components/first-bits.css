@@ -839,8 +839,12 @@
   flex: 1;
   justify-content: center;
 }
+/* A vertical swipe scrolls the lesson. A horizontal one rotates the picture. */
+.fbOrbit,
+.world.fbOrbit canvas {
+  touch-action: pan-y;
+}
 .fbOrbit {
-  touch-action: none;
   cursor: grab;
   user-select: none;
 }
