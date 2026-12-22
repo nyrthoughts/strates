@@ -16,8 +16,71 @@ div.scene::after {
   height: 28%;
   background: radial-gradient(ellipse closest-side, #030a16a1, transparent);
 }
+/* The sentence of the current beat has its own strip, so it never covers the picture. */
+div.scene {
+  --voice: 54px;
+}
 div.scene:not(.large) .world {
-  inset: 47px 0 76px;
+  inset: 47px 0 calc(88px + var(--voice));
+}
+.narration {
+  display: grid;
+  align-content: center;
+  min-height: var(--voice);
+  margin: 0 0 8px;
+  padding: 0 6px;
+  color: #dcecf3;
+  font-size: 1rem;
+  line-height: 1.38;
+  text-align: center;
+  text-wrap: balance;
+  animation: narrationIn 0.3s ease both;
+}
+.narration b {
+  color: #ffbe7d;
+  font-weight: 680;
+}
+.buttons button[aria-pressed='true'] {
+  border-color: #0c8f7d;
+  background: #dff5f0;
+  color: #064f47;
+}
+.scene.large .largeDesc .buttons button[aria-pressed='true'] {
+  background: #ff9c62;
+  color: #17222b;
+}
+@keyframes narrationIn {
+  from {
+    opacity: 0;
+  }
+}
+/* Full screen: the picture takes whatever height the controls leave. */
+.scene.large {
+  display: flex;
+  flex-direction: column;
+  padding-top: 62px;
+}
+.scene.large .world {
+  position: relative;
+  inset: auto;
+  flex: 1;
+  min-height: 0;
+}
+.scene.large .low3 {
+  position: relative;
+  inset: auto;
+  width: min(870px, 100% - 24px);
+  margin: 8px auto 12px;
+}
+.scene.large .largeDesc p {
+  margin: 0;
+  min-height: 1.45em;
+  line-height: 1.45;
+}
+.scene.large .narration {
+  max-width: 62rem;
+  margin-inline: auto;
+  font-size: 1.2rem;
 }
 .scene .top3,
 .scene .low3 {
@@ -66,7 +129,7 @@ div.scene:not(.large) .world {
 .scene .timeline .play:hover {
   background: #ffb37f;
 }
-.scene .timeline .play:disabled {
+.scene .timeline :is(.play, .listen):disabled {
   opacity: 0.55;
 }
 .scene .timeBar {
@@ -163,12 +226,10 @@ div.scene:not(.large) .world {
   margin: 0;
   min-height: 44px;
 }
-.experiment .scenePrompt {
-  margin-top: 14px;
-  border-left: 3px solid #12a995;
-  padding-left: 12px;
-  font-weight: 620;
-  color: var(--ink);
+@media (prefers-reduced-motion: reduce) {
+  .narration {
+    animation: none;
+  }
 }
 @container stage (max-width: 520px) {
   div.scene:not(.large) .world canvas {
@@ -198,11 +259,17 @@ div.scene:not(.large) .world {
   .scene .timeTitle span {
     display: none;
   }
-  div.scene:not(.large) .world {
-    inset: 44px 0 64px;
+  /* A container query cannot style the container itself, so the strip height is set on its children. */
+  .scene > * {
+    --voice: 58px;
   }
-  .scene .sceneDimensions {
-    margin-bottom: 2px;
+  div.scene:not(.large) .world {
+    inset: 44px 0 calc(74px + var(--voice));
+  }
+  .narration {
+    font-size: 0.9rem;
+    line-height: 1.32;
+    margin-bottom: 6px;
   }
 }
 @container stage (max-width: 370px) {

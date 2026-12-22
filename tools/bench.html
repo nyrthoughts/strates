@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Scene bench</title>
+    <style>
+      body {
+        margin: 0;
+        background: #091926;
+      }
+      #host {
+        width: 860px;
+        height: 520px;
+        background: radial-gradient(ellipse at 46% 36%, #22485c 0%, #10283a 52%, #091926 92%);
+      }
+      #host canvas {
+        display: block;
+        width: 100%;
+        height: 100%;
+      }
+    </style>
+  </head>
+  <body>
+    <div id="host" tabindex="0"></div>
+    <script type="module" src="./bench.ts"></script>
+  </body>
+</html>

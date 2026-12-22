@@ -1,5 +1,5 @@
 'use client'
-import { poster, tr } from '@/lib/locale'
+import { english, tr } from '@/lib/locale'
 
 import { useEffect, useRef, useState } from 'react'
 import {
@@ -20,7 +20,8 @@ import {
   Hand,
   LoaderCircle,
 } from 'lucide-react'
-import { mountStudio, secondsPerStep } from '@/lib/studio/engine'
+import { mountStage } from '@/lib/studio/stage'
+import { loadScene } from '@/lib/studio/scenes'
 import type { SceneState } from '@/lib/types'
 import './scene.css'
 
@@ -32,20 +33,23 @@ const parts = [
     tr('Runs operations in parallel.', 'Exécute les opérations en parallèle.'),
   ],
 ]
-const placeOrder = [1, 2, 0]
 const empty: SceneState = {
   t: 0,
   total: 1,
   playing: false,
   step: 0,
+  beat: 0,
+  beats: 0,
   title: '',
+  caption: '',
   description: '',
+  elapsed: 0,
+  duration: 0,
   steps: [],
   hint: '',
   buttons: [],
   message: '',
   webgl: true,
-  assembled: 0,
 }
 export type Commands = {
   pause: () => void
@@ -53,6 +57,7 @@ export type Commands = {
   invoke: (index: number) => void
   seek: (value: number) => void
   cue: (chapter: number) => void
+  explore: () => void
   restart: () => void
   play: () => void
 }
@@ -125,8 +130,7 @@ export function Assembly({
 }) {
   const lanes = state.lanes || 8
   const n = state.assembled || 0
-  const ticks = Math.floor(32 * Math.max(0, Math.min(1, (state.t - 1) / 2)))
-  const count = Math.min(32, ticks * lanes)
+  const count = state.finished || 0
   return (
     <div className="assembly">
       <div className="row between">
@@ -152,10 +156,10 @@ export function Assembly({
                 key={i}
                 draggable={i >= n}
                 onDragStart={(e) => {
-                  e.dataTransfer.setData('text/strates-piece', String(placeOrder[i]))
+                  e.dataTransfer.setData('text/strates-piece', String(i))
                   e.dataTransfer.effectAllowed = 'copy'
                 }}
-                onClick={() => actions.current?.invoke(placeOrder[i])}
+                onClick={() => actions.current?.invoke(i)}
               >
                 <Part i={i} />
                 <span>
@@ -190,10 +194,7 @@ export function Assembly({
               <button
                 aria-pressed={lanes === v}
                 key={v}
-                onClick={() => {
-                  actions.current?.invoke(i + 3)
-                  actions.current?.play()
-                }}
+                onClick={() => actions.current?.invoke(i + 3)}
               >
                 <Play size={14} fill="currentColor" />
                 {v === 1 ? tr('1 lane', '1 voie') : tr('8 lanes', '8 voies')}
@@ -210,7 +211,7 @@ export function Assembly({
               {count} {tr('/ 32 tasks', '/ 32 tâches')}
             </strong>
             <span>
-              {Math.min(ticks, 32 / lanes)} / {32 / lanes} {tr('rounds', 'tours')}
+              {state.rounds || 0} / {32 / lanes} {tr('rounds', 'tours')}
             </span>
           </div>
           <p className="callout">
@@ -243,12 +244,11 @@ export function Experiment({
 }) {
   return (
     <div className="experiment">
-      <h2>{state.title}</h2>
-      <p>{state.description.replaceAll('**', '')}</p>
-      {state.hint && <p className="scenePrompt">{state.hint}</p>}
+      <h2>{tr('Your turn', 'À toi de jouer')}</h2>
+      <p>{state.hint}</p>
       <div className="buttons">
-        {state.buttons.map((label, i) => (
-          <button onClick={() => actions.current?.invoke(i)} key={i}>
+        {state.buttons.map(({ label, pressed }, i) => (
+          <button aria-pressed={pressed} onClick={() => actions.current?.invoke(i)} key={i}>
             {label}
           </button>
         ))}
@@ -270,7 +270,7 @@ export function Experiment({
 export function Scene({ id, saved = 0, sample, onUpdate, actions, showControls = false }: SceneProps) {
   const host = useRef<HTMLDivElement>(null)
   const panel = useRef<HTMLDivElement>(null)
-  const engine = useRef<ReturnType<typeof mountStudio> | null>(null)
+  const engine = useRef<ReturnType<typeof mountStage> | null>(null)
   const [speed, setSpeed] = useState(1)
   const [large, setLarge] = useState(false)
   const [hover, setHover] = useState(false)
@@ -290,49 +290,61 @@ export function Scene({ id, saved = 0, sample, onUpdate, actions, showControls =
     const el = host.current
     if (!el) return
     setVoice('speechSynthesis' in window)
-    let starting = true
-    let pending: SceneState | undefined
-    try {
-      const api = mountStudio(el, id, (value: SceneState) => {
-        // The RAM prediction only applies before the two operands have been loaded.
-        if (id === '1-5' && value.step > 0 && value.message) value = { ...value, message: '' }
-        setState(value)
-        if (!starting) push.current?.(value)
-        else pending = value
+    let unmounted = false
+    const esc = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setLarge(false)
+    }
+    window.addEventListener('keydown', esc)
+    loadScene(id)
+      .then((build) => {
+        if (unmounted) return
+        let starting = true
+        let pending: SceneState | undefined
+        const api = mountStage(el, build, {
+          lang: english ? 'en' : 'fr',
+          onState(value: SceneState) {
+            setState(value)
+            if (!starting) push.current?.(value)
+            else pending = value
+          },
+        })
+        engine.current = api
+        const silently =
+          <A extends unknown[]>(run: (...args: A) => void) =>
+          (...args: A) => {
+            setAudio(false)
+            run(...args)
+          }
+        controls.current = {
+          edit: api.edit,
+          invoke: silently(api.invoke),
+          seek: silently(api.seek),
+          cue: silently(api.cue),
+          explore: silently(api.explore),
+          play: silently(api.play),
+          pause: silently(api.pause),
+          restart: silently(() => {
+            api.reset()
+            api.explore()
+          }),
+        }
+        if (id === '2-1') for (let i = 0; i < restored.current; i++) api.invoke(i)
+        if (startSample.current) api.edit(startSample.current, true)
+        // These two pages have no lesson path to position the scene.
+        if (id === 'project' || id === 'tensor4') api.explore()
+        starting = false
+        if (pending) push.current?.(pending)
       })
-      engine.current = api
-      controls.current = {
-        edit: (v) => api.edit(v),
-        invoke: (i) => api.invoke(i),
-        seek: (v) => api.seek(v),
-        cue: (chapter) => {
-          setAudio(false)
-          api.cue(chapter)
-        },
-        play: () => api.play(),
-        pause: () => {
-          api.pause()
-          setAudio(false)
-        },
-        restart: () => api.reset(),
-      }
-      if (id === '2-1') placeOrder.slice(0, restored.current).forEach((i) => api.invoke(i))
-      if (startSample.current) api.edit(startSample.current, true)
-      starting = false
-      if (pending) push.current?.(pending)
-      const esc = (e: KeyboardEvent) => {
-        if (e.key === 'Escape') setLarge(false)
-      }
-      window.addEventListener('keydown', esc)
-      return () => {
-        window.removeEventListener('keydown', esc)
-        api.destroy()
-        engine.current = null
-        controls.current = null
-      }
-    } catch (e) {
-      console.error(e)
-      setError(true)
+      .catch((e) => {
+        console.error(e)
+        if (!unmounted) setError(true)
+      })
+    return () => {
+      unmounted = true
+      window.removeEventListener('keydown', esc)
+      engine.current?.destroy()
+      engine.current = null
+      controls.current = null
     }
   }, [id, controls, retry])
   useEffect(() => {
@@ -344,11 +356,19 @@ export function Scene({ id, saved = 0, sample, onUpdate, actions, showControls =
       document.body.style.overflow = old
     }
   }, [large])
+  // Read one sentence per beat. The picture waits for the voice, and the voice starts with the picture.
   useEffect(() => {
-    if (!audio || !s.description) return
-    const line = new SpeechSynthesisUtterance(s.description.replaceAll('**', ''))
+    engine.current?.narrate(audio)
+    return () => window.speechSynthesis?.cancel()
+  }, [audio])
+  useEffect(() => {
+    if (!audio || !s.caption) return
+    const line = new SpeechSynthesisUtterance(s.caption.replaceAll('**', ''))
     line.lang = tr('en-US', 'fr-FR')
-    line.onend = () => setAudio(false)
+    line.onend = () => {
+      engine.current?.release()
+      if (s.beat === s.beats - 1) setAudio(false)
+    }
     line.onerror = () => {
       setAudio(false)
       setVoiceError(true)
@@ -359,14 +379,19 @@ export function Scene({ id, saved = 0, sample, onUpdate, actions, showControls =
       line.onerror = null
       window.speechSynthesis.cancel()
     }
-  }, [audio, s.description])
+  }, [audio, s.caption])
   const toggle = () => {
     setAudio(false)
     s.playing ? engine.current?.pause() : engine.current?.play()
   }
+  const clock = (seconds: number) =>
+    Math.floor(seconds / 60) + ':' + String(Math.floor(seconds % 60)).padStart(2, '0')
   const ratio = (100 * s.t) / (s.total || 1)
-  const duration = `${Math.floor(s.t * secondsPerStep)} / ${s.total * secondsPerStep} s`
+  const duration = `${clock(s.elapsed)} / ${clock(s.duration)}`
   const ready = !!s.steps.length
+  // The first picture sets the scene. Its caption waits, so that it cannot answer the opening question.
+  // Once the learner changes something, the picture no longer shows what the caption says.
+  const caption = !s.message && (s.t > 0 || s.playing) ? s.caption : ''
   const playLabel = s.playing
     ? tr('Pause', 'Pause')
     : s.t >= s.total
@@ -408,7 +433,6 @@ export function Scene({ id, saved = 0, sample, onUpdate, actions, showControls =
           if (/^[012]$/.test(key)) engine.current?.invoke(+key)
         }}
       >
-        {!ready && id !== 'project' && id !== 'tensor4' && <img src={poster(id)} alt="" className="poster" />}
         <div
           className="world"
           ref={host}
@@ -485,12 +509,9 @@ export function Scene({ id, saved = 0, sample, onUpdate, actions, showControls =
         </div>
         {hover && <strong className="target">{tr('Drop the part here', 'Dépose la pièce ici')}</strong>}
         <div className="low3">
-          {id === '12-1' && !large && (
-            <div className="sceneDimensions">
-              <span>16 × 16 px</span>
-              <span>16 × 6</span>
-            </div>
-          )}
+          <p className="narration" key={caption}>
+            <span>{caption.split('**').map((part, i) => (i % 2 ? <b key={i}>{part}</b> : part))}</span>
+          </p>
           {voiceError && (
             <p role="status">
               {tr('Speech unavailable on this device', 'Lecture vocale indisponible sur cet appareil')}
@@ -562,6 +583,7 @@ export function Scene({ id, saved = 0, sample, onUpdate, actions, showControls =
             {voice && (
               <button
                 className="listen"
+                disabled={!ready}
                 aria-label={
                   audio
                     ? tr('Stop narration', 'Arrêter la narration')
@@ -573,7 +595,7 @@ export function Scene({ id, saved = 0, sample, onUpdate, actions, showControls =
                     : tr('Listen to this step', 'Écouter cette étape')
                 }
                 onClick={() => {
-                  engine.current?.pause()
+                  if (audio) engine.current?.pause()
                   setVoiceError(false)
                   setAudio(!audio)
                 }}
@@ -584,11 +606,11 @@ export function Scene({ id, saved = 0, sample, onUpdate, actions, showControls =
           </div>
           {large && (
             <div className="largeDesc">
-              {(s.message || s.description).replaceAll('**', '')}
+              <p>{s.message || s.hint}</p>
               <div className="buttons">
-                {s.buttons.map((v, i) => (
-                  <button key={i} onClick={() => engine.current?.invoke(i)}>
-                    {v}
+                {s.buttons.map(({ label, pressed }, i) => (
+                  <button key={i} aria-pressed={pressed} onClick={() => controls.current?.invoke(i)}>
+                    {label}
                   </button>
                 ))}
               </div>

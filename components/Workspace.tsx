@@ -336,16 +336,20 @@ export function Workspace({ lesson: l, progress, update, open, go }: Props) {
     if (s.sample?.length === 9 && s.sample.join(',') !== progress.matrix?.join(',')) update({ matrix: s.sample })
     if (l.id === '2-1' && s.assembled !== (progress.assembled || 0)) update({ assembled: s.assembled })
   }
+  // A step without a scene unmounts it. Forget its state, so that the next one is positioned once it has loaded.
+  useEffect(() => {
+    if (!hasScene) reportScene(undefined)
+  }, [hasScene])
   // Keep the learner's viewpoint and edits when moving through the explanation.
   const total = hasScene ? scene?.total : undefined
   useEffect(() => {
     if (!total || !api.current) return
     const apiNow = api.current
     if (kind === 'reading') {
-      const chapter = Math.round((index * (total - 1)) / Math.max(1, l.sections.length - 1))
-      apiNow.cue(chapter)
+      apiNow.cue(index)
     } else if (kind === 'example') apiNow.seek(total)
-    else if (kind === 'experiment' || kind === 'intro') apiNow.seek(0)
+    else if (kind === 'experiment') apiNow.explore()
+    else if (kind === 'intro') apiNow.seek(0)
   }, [kind, index, total, l])
   function jump(n: number) {
     if (!steps[n]) return

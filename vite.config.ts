@@ -15,7 +15,8 @@ export default defineConfig({
             { name: 'ui', test: /node_modules/, priority: 20 },
             { name: 'lessons-en', test: /lib[\\/]course[\\/]en[\\/]/, priority: 10 },
             { name: 'lessons', test: /lib[\\/]course[\\/]/ },
-            { name: 'simulations', test: /lib[\\/]studio[\\/]/ },
+            // The scene files stay out of this group: each lesson downloads its own.
+            { name: 'studio', test: /lib[\\/]studio[\\/][^\\/]+$/ },
           ],
         },
       },

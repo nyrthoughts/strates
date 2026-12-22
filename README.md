@@ -29,8 +29,8 @@ The build runs the TypeScript checker and writes a static site to `dist/`. Serve
 
 1. Open **Course** and choose **Inside a computer** in the first module.
 2. Predict what happens at the ticket counter. Choose **Continue** to follow the same numbers inside the processor.
-3. At **Explore in 3D**, select **Change RAM[21]**. Predict the sum.
-4. Choose **Pause before STORE**. Compare register A with memory address 22. Then choose **Finish program**.
+3. At **Explore in 3D**, compare register A with memory address 22. Then select **Address 21 holds 9** and predict the sum.
+4. Choose **Cut the power** before STORE. Find what survives.
 5. Continue through the worked example. In the experiment, double the clock frequency and compare the duration.
 6. Solve each exercise and explain from memory where the processor kept the sum before STORE.
 
@@ -79,10 +79,12 @@ These independent courses address different outcomes. The links are reading sugg
 
 - `lib/course` contains lessons, worked examples, answer keys and lab functions. The original modules have parallel English files under `en`.
 - `lib/journey.ts` defines lesson steps and maps saved positions from earlier versions. `lib/introductions.ts` supplies bilingual prediction exercises.
-- `lib/studio` builds Three.js scenes. The renderer also supports a canvas projection when WebGL is unavailable.
+- `lib/studio/scenes` holds one 3D scene per lesson. Each scene plays one sentence and one movement at a time, then waits while you read. [How to write a 3D scene](docs/scenes.md) describes the format.
+- `lib/studio/kit.js` provides the blocks, labels, wires and charts. `lib/studio/stage.js` runs the clock, the camera and the input. It draws a canvas projection when WebGL is unavailable.
+- `tools` photographs every scene, measures its text and its movement, and redraws the thumbnails.
 - `lib/bigram.js` computes loss, updates weights and samples a continuation. `components/Trainer.tsx` renders its probability table and curves.
 - `app/api/defis/route.ts` generates numeric questions. The static app calls it directly with a Web Request object.
-- `tests` checks bilingual parity, quantitative examples, training and challenge validation.
+- `tests` checks bilingual parity, quantitative examples, scenes, training and challenge validation.
 
 Notes and progress stay in local browser storage. The notebook can export a JSON file. Clearing site storage can erase this work. The reading links open third-party sites. Optional narration uses the browser's speech synthesis service, which may use a network voice.
 

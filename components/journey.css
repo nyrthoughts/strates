@@ -769,6 +769,9 @@
   }
 }
 @media (max-width: 540px) {
+  .journeyStage {
+    --stage-height: 462px;
+  }
   .journeyIdentity span,
   .courseExit span {
     display: none;
