@@ -35,15 +35,24 @@ export type SceneState = {
   total: number
   playing: boolean
   step: number
+  beat: number
+  beats: number
   title: string
+  caption: string
   description: string
+  elapsed: number
+  duration: number
   steps: string[]
   hint: string
   message: string
-  buttons: string[]
+  buttons: { label: string; pressed?: boolean }[]
   webgl: boolean
-  assembled: number
-  sample?: number[]
+  // Lesson 2-1 only: installed parts, lanes in use, finished tasks and rounds.
+  assembled?: number
   lanes?: number
+  finished?: number
+  rounds?: number
+  // Lessons 1-1 and 2-3: numbers the learner can edit in the scene.
+  sample?: number[]
 }
 export type Tab = 'studio' | 'course' | 'measure' | 'practice'

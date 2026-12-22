@@ -132,7 +132,6 @@ main.shell {
 .tabs button,
 .firstVisit,
 .parts button,
-.sceneCaption,
 .top3,
 .top3 span,
 .toolset,
@@ -599,8 +598,7 @@ main.shell {
   left: 20%;
   z-index: -1;
 }
-.world,
-.poster {
+.world {
   position: absolute;
   inset: 0 0 72px;
   display: block;
@@ -611,17 +609,13 @@ main.shell {
 .world canvas {
   width: 100%;
   height: 100%;
+  mask-image: linear-gradient(transparent, #000 3%, #000 97%, transparent);
   display: block;
   cursor: grab;
   touch-action: none;
 }
 .world canvas:active {
   cursor: grabbing;
-}
-.poster {
-  width: 100%;
-  height: 85%;
-  object-fit: contain;
 }
 .top3,
 .low3 {
@@ -672,13 +666,6 @@ main.shell {
 }
 .low3 {
   bottom: 17px;
-}
-.sceneCaption {
-  font-weight: 450;
-  font-size: 0.83rem;
-  color: #c4d3df;
-  justify-content: center;
-  margin: 0 auto 13px;
 }
 .timeline {
   gap: 16px;
@@ -783,19 +770,13 @@ main.shell {
   max-width: 870px;
   margin: auto;
 }
-.large .world {
-  bottom: 165px;
-}
-.large .sceneCaption {
-  display: none;
-}
 .largeDesc {
   margin-top: 8px;
   border-radius: 12px;
   padding: 14px;
   background: #0e1b29ea;
   pointer-events: auto;
-  max-height: 23vh;
+  max-height: 32vh;
   overflow: auto;
 }
 .largeDesc .buttons {
@@ -873,11 +854,6 @@ main.shell {
   height: 100%;
   object-fit: cover;
   transition: transform 0.3s;
-  transform: scale(1.1);
-}
-.thumb img[src$='tensor4.png'] {
-  transform: none;
-  object-fit: contain;
 }
 .thumb svg {
   position: absolute;
@@ -887,7 +863,7 @@ main.shell {
   border-radius: 50%;
 }
 .slide:hover img {
-  transform: scale(1.22);
+  transform: scale(1.06);
 }
 .slide:hover strong {
   color: var(--rust);
@@ -1309,10 +1285,6 @@ dialog::backdrop {
     width: 44px;
     height: 44px;
   }
-  .sceneCaption {
-    font-size: 0.78rem;
-    margin-bottom: 9px;
-  }
   .top3 {
     top: 11px;
   }
@@ -1391,9 +1363,6 @@ dialog::backdrop {
   .experiment {
     padding: 18px;
   }
-  .sceneCaption {
-    display: none;
-  }
   .top3 span {
     font-size: 0.78rem;
   }
@@ -1423,9 +1392,6 @@ dialog::backdrop {
   }
   .scene .world {
     inset: 16px 0 51px;
-  }
-  .scene.large .world {
-    inset: 0 0 190px;
   }
   .slide {
     flex-basis: calc((100% - 12px) / 2);
@@ -1711,12 +1677,7 @@ dialog::backdrop {
   width: 44%;
   height: 100%;
   object-fit: contain;
-  mix-blend-mode: lighten;
   mask-image: linear-gradient(90deg, transparent, #000 12%, #000 88%, transparent);
-}
-.resumePanel img[data-wide] {
-  transform: scale(1.35);
-  mask-image: radial-gradient(ellipse at center, black 47%, transparent 75%);
 }
 .resumeInfo {
   padding: 30px clamp(24px, 3vw, 46px);
@@ -1897,23 +1858,6 @@ dialog::backdrop {
 }
 .readingWidth .workspaceHeader {
   flex-wrap: wrap;
-}
-.sceneDimensions {
-  display: none;
-}
-@media (max-width: 560px) {
-  .sceneDimensions {
-    display: flex;
-    justify-content: space-around;
-    margin-bottom: 6px;
-    font-size: 0.875rem;
-    font-weight: 600;
-    color: #e3f3ff;
-    text-shadow: 0 1px 4px #0a1828;
-  }
-  .sceneDimensions span:last-child {
-    color: #4cecb8;
-  }
 }
 .readingWidth .lab {
   display: block;
@@ -2096,9 +2040,6 @@ body:has(.recallDialog[open]) {
     right: -1%;
     bottom: 0;
     object-fit: contain;
-  }
-  .resumePanel img[data-wide] {
-    transform: scale(1.14);
   }
   .resumeInfo {
     width: 100%;

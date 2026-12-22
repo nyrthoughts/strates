@@ -16,5 +16,4 @@ export function normalizeNumber(value: string) {
   const s = value.trim().replace('−', '-')
   return english && /^[+-]?\d{1,3}(,\d{3})+(\.\d+)?$/.test(s) ? s.replaceAll(',', '') : s
 }
-export const poster = (id: string) =>
-  english ? '/scenes/en/' + id + '.webp' : id === 'tensor4' ? '/scenes/tensor4.png' : '/scenes/' + id + '.webp'
+export const poster = (id: string) => `/scenes/${english ? 'en/' : ''}${id}.webp`

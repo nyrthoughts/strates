@@ -340,7 +340,7 @@ export function Curriculum({ progress: p, go, lesson: l }: Nav) {
         </div>
       </div>
       <section className="resumePanel" aria-label={action}>
-        <img src={poster(current.id)} data-wide={current.id === '1-1' ? '' : undefined} alt="" />
+        <img src={poster(current.id)} alt="" />
         <div className="resumeInfo">
           <div className="eyebrow">
             {moduleLabel(current.i)} · {mod.title}

@@ -342,10 +342,10 @@ export function Workspace({ lesson: l, progress, update, open, go }: Props) {
     if (!total || !api.current) return
     const apiNow = api.current
     if (kind === 'reading') {
-      const chapter = Math.round((index * (total - 1)) / Math.max(1, l.sections.length - 1))
-      apiNow.cue(chapter)
+      apiNow.cue(index)
     } else if (kind === 'example') apiNow.seek(total)
-    else if (kind === 'experiment' || kind === 'intro') apiNow.seek(0)
+    else if (kind === 'experiment') apiNow.explore()
+    else if (kind === 'intro') apiNow.seek(0)
   }, [kind, index, total, l])
   function jump(n: number) {
     if (!steps[n]) return
