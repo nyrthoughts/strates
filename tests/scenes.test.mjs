@@ -1,7 +1,6 @@
 // The contract of docs/scenes.md, checked without a browser.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { existsSync } from 'node:fs'
 import { Scene } from 'three'
 import { createKit } from '../lib/studio/kit.js'
 import { clockAt, timeline } from '../lib/studio/clock.js'
@@ -12,7 +11,7 @@ import { language } from '../lib/course/language.js'
 import { multimodal } from '../lib/course/multimodal.js'
 
 // Scenes whose steps follow something other than the reading sections.
-const own = new Set(['1-1', '2-1', 'project', 'tensor4'])
+const own = new Set(['1-1', '2-1', 'lamps', 'project', 'tensor4'])
 const editable = { '1-1': [0, 1, 0, 0, 0, 0, 0, 1], '2-3': undefined }
 
 const groups = await Promise.all(
@@ -26,7 +25,7 @@ const sections = new Map(
 const path = (id) => new URL(`../lib/studio/scenes/${id}.js`, import.meta.url)
 const written = process.env.SCENES
   ? process.env.SCENES.split(',')
-  : [...sections.keys(), 'project', 'tensor4'].filter((id) => existsSync(path(id)))
+  : [...sections.keys(), 'lamps', 'project', 'tensor4']
 
 // Just enough of a canvas to lay out text.
 const doc = {
