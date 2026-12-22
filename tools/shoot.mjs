@@ -24,6 +24,9 @@ function review({ rows, width, height }) {
   const name = (r) => `"${r.text.replaceAll('\n', ' ')}"`
   rows.forEach((a, i) => {
     if (a.framed && !a.dim && (a.x < -1 || a.y < -1 || a.x + a.w > width + 1 || a.y + a.h > height + 1)) notes.push(`cut off: ${name(a)}`)
+    // A label that leaves with its subject may fade. One that is mostly in the picture must stay whole.
+    const [cx, cy] = [a.x + a.w / 2, a.y + a.h / 2]
+    if (a.fading && cx > 0 && cx < width && cy > 0 && cy < height) notes.push(`fading at the edge: ${name(a)}`)
     // Dimmed text is background. Phones have a second, larger layout in full screen.
     if (a.framed && !a.dim && a.cap < (small ? 6 : 7.5)) notes.push(`tiny, ${a.cap.toFixed(1)}px capitals: ${name(a)}`)
     for (const b of rows.slice(i + 1)) {

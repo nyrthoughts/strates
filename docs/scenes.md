@@ -141,7 +141,7 @@ Positions are `[x, y, z]`: x to the right, y up, z towards the viewer. A scene i
 | --- | --- |
 | `kit.block({ at, size: [w, h, d], color, text, face, textSize, textColor, round, radius, metal, rough })` | A box, or a cylinder with `round: true`. `face` is `'top'` (default) or `'front'`. Text shrinks to fit. `\n` makes two lines. |
 | `kit.ball({ at, r, color })` | A sphere. |
-| `kit.label({ at, text, size, style, anchor, color, to })` | Text with a constant size on screen. `size`: `s`, `m`, `l`, `xl`. `style`: `pill`, `plain`, `solid`. `anchor`: `center`, `bottom`, `top`, `left`, `right`, the side that touches `at`. `to` draws a thin line to a point. |
+| `kit.label({ at, text, size, style, anchor, color, to })` | Text with a constant size on screen. `size`: `s`, `m`, `l`, `xl`. `style`: `pill`, `plain`, `solid`. `anchor`: `center`, `bottom`, `top`, `left`, `right`, the side that touches `at`. To change it later, call `label.pivot.set(x, y)`. Near the edge of the picture a label slides back inside. `to` draws a thin line to a point. |
 | `kit.token({ at, text })` | A solid amber tag for a number that travels. |
 | `kit.path(points, { color, width, arrow, smooth, beads, beadColor })` | A line or a pipe. |
 | `kit.cells({ at, cols, rows, layers, size, gap, color, plane })` | Many identical cells in one draw call. `plane: 'wall'` stands upright, row 0 on top. |
@@ -191,12 +191,17 @@ SCENES=4-2 node --experimental-strip-types --test tests/scenes.test.mjs
 node tools/shoot.mjs 4-2 --lang fr --buttons --out shots
 node tools/shoot.mjs 4-2 --lang en --size 647x326 --out shots
 node tools/shoot.mjs 4-2 --lang fr --size 368x286 --out shots
+node tools/shoot.mjs 4-2 --lang en --size 368x286 --out shots
 node tools/motion.mjs 4-2
+node tools/overview.mjs 4-2 --lang fr --out shots
+node tools/posters.mjs 4-2
 ```
 
 - The contract test passes.
-- `shoot.mjs` reports no text note and no error, in both languages and in the three sizes. It writes one sheet per step with two pictures per beat, and one sheet for the buttons.
+- `shoot.mjs` reports no text note and no error, in both languages and in the three sizes. A note that says `fading at the edge` is normal. It writes one sheet per step with two pictures per beat, and one sheet for the buttons.
 - `motion.mjs` reports no frozen beat. A `!` marks a sudden change: check that it is wanted.
+- `overview.mjs` puts every beat of a scene on one page. Without an ID it covers the whole course.
+- `posters.mjs` redraws the thumbnails of the course index. Run it last.
 - You have looked at every sheet. A clean report does not mean a clear picture.
 
 Common problems:
