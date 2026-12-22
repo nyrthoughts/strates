@@ -5,7 +5,10 @@ import { mkdirSync, writeFileSync } from 'node:fs'
 import { launch, openScene, option, pool, scenes } from './browser.mjs'
 
 const base = option('url', 'http://localhost:4400')
-const jobs = scenes().flatMap((id) => ['fr', 'en'].map((lang) => ({ id, lang })))
+// These two scenes have no thumbnail in the app.
+const jobs = scenes()
+  .filter((id) => id !== 'lamps' && id !== 'project')
+  .flatMap((id) => ['fr', 'en'].map((lang) => ({ id, lang })))
 const [w, h] = [640, 337]
 const browser = await launch()
 let bytes = 0
