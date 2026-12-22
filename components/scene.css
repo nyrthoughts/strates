@@ -129,7 +129,7 @@ div.scene:not(.large) .world {
 .scene .timeline .play:hover {
   background: #ffb37f;
 }
-.scene .timeline .play:disabled {
+.scene .timeline :is(.play, .listen):disabled {
   opacity: 0.55;
 }
 .scene .timeBar {

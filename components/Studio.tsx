@@ -583,6 +583,7 @@ export function Scene({ id, saved = 0, sample, onUpdate, actions, showControls =
             {voice && (
               <button
                 className="listen"
+                disabled={!ready}
                 aria-label={
                   audio
                     ? tr('Stop narration', 'Arrêter la narration')

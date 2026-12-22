@@ -336,6 +336,10 @@ export function Workspace({ lesson: l, progress, update, open, go }: Props) {
     if (s.sample?.length === 9 && s.sample.join(',') !== progress.matrix?.join(',')) update({ matrix: s.sample })
     if (l.id === '2-1' && s.assembled !== (progress.assembled || 0)) update({ assembled: s.assembled })
   }
+  // A step without a scene unmounts it. Forget its state, so that the next one is positioned once it has loaded.
+  useEffect(() => {
+    if (!hasScene) reportScene(undefined)
+  }, [hasScene])
   // Keep the learner's viewpoint and edits when moving through the explanation.
   const total = hasScene ? scene?.total : undefined
   useEffect(() => {
