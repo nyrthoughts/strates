@@ -28,7 +28,9 @@ function review({ rows, width, height }) {
     if (a.framed && !a.dim && a.cap < (small ? 6 : 7.5)) notes.push(`tiny, ${a.cap.toFixed(1)}px capitals: ${name(a)}`)
     for (const b of rows.slice(i + 1)) {
       // A block may pass in front of another block. A label may not cover anything.
-      if ((a.dim && b.dim) || (a.kind === 'print' && b.kind === 'print') || !(a.framed || b.framed)) continue
+      if ((a.dim && b.dim) || (a.kind === 'print' && b.kind === 'print')) continue
+      // Text on a block that the shot leaves out is scenery.
+      if ([a, b].some((r) => r.kind === 'print' && !r.framed)) continue
       const dx = Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x)
       const dy = Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y)
       if (dx > 2 && dy > 2 && dx * dy > 0.1 * Math.min(a.w * a.h, b.w * b.h)) notes.push(`overlap: ${name(a)} / ${name(b)}`)
