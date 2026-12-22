@@ -45,7 +45,7 @@ export default function scene(kit) {
 | `update(k)` | Describes the picture at one instant. It runs on every frame, after every item has returned to its resting state. |
 | `explore` | `[step, beat, k]`: the picture on screen when the learner tries the buttons. Usually the final result. |
 | `hint` | One or two sentences: what to try, and what to predict first. |
-| `buttons` | Two to four experiments. |
+| `buttons` | Two to four experiments. An optional `ready()` keeps a button disabled until the learner can use it. |
 | `reset()` | Puts the learner's changes back. |
 
 The first picture (`t = 0`) is visible while the learner answers the opening question. It must set the scene without giving the answer.
