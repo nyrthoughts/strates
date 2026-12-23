@@ -195,6 +195,7 @@ node tools/shoot.mjs 4-2 --lang en --size 368x286 --out shots
 node tools/motion.mjs 4-2
 node tools/overview.mjs 4-2 --lang fr --out shots
 node tools/posters.mjs 4-2
+node tools/tour.mjs
 ```
 
 - The contract test passes.
@@ -202,6 +203,7 @@ node tools/posters.mjs 4-2
 - `motion.mjs` reports no frozen beat. A `!` marks a sudden change: check that it is wanted.
 - `overview.mjs` puts every beat of a scene on one page. Without an ID it covers the whole course.
 - `posters.mjs` redraws the thumbnails of the course index. Run it last.
+- `tour.mjs` records the video tour in both languages, in about a minute. Run it after changing a scene that the tour shows: the list is at the top of the file. It needs ffmpeg.
 - You have looked at every sheet. A clean report does not mean a clear picture.
 
 Common problems:
